@@ -19,6 +19,7 @@ const LEVEL_LABEL: Record<Lesson['level'], string> = {
 
 export function LessonCard({ lesson, progress, onClick, showStatus = true }: LessonCardProps) {
   const completed = progress?.status === 'completed';
+  const started = progress?.status === 'in_progress' || (progress?.percent ?? 0) > 0;
   const percent = progress?.percent ?? 0;
 
   return (
@@ -57,19 +58,26 @@ export function LessonCard({ lesson, progress, onClick, showStatus = true }: Les
           ) : (
             <span className="tiny">{lesson.tags.slice(0, 2).join(' · ')}</span>
           )}
-          <span className={completed ? 'badge success' : 'badge'}>
-            {completed ? (
-              <>
-                <CheckCircle2 size={12} /> Done
-              </>
-            ) : (
-              <>
-                {percent > 0 ? 'Resume' : 'Start'} <ArrowRight size={12} />
-              </>
-            )}
-          </span>
+          {showStatus ? (
+            <span className={completed ? 'badge success' : 'badge'}>
+              {completed ? (
+                <>
+                  <CheckCircle2 size={12} /> Done
+                </>
+              ) : (
+                <>
+                  {started ? 'Resume' : 'Start'} <ArrowRight size={12} />
+                </>
+              )}
+            </span>
+          ) : (
+            <span className={`badge ${lesson.published ? 'success' : 'warning'}`}>
+              {lesson.published ? 'Published' : 'Draft'}
+            </span>
+          )}
         </div>
       </div>
     </button>
   );
 }
+

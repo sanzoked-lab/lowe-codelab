@@ -394,7 +394,8 @@ export function HomeScreen() {
               <LessonCard
                 key={lesson.id}
                 lesson={lesson}
-                progress={getLessonProgress(data, lesson.id)}
+                progress={isTeacher ? undefined : getLessonProgress(data, lesson.id)}
+                showStatus={!isTeacher}
                 onClick={() => navigate('lesson', lesson.id)}
               />
             ))}

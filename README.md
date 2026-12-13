@@ -183,7 +183,7 @@ For a custom domain or root deployment, remove `GITHUB_PAGES` from the workflow 
 
 ## Testing and verification
 
-- **Vitest** covers parsers, generators, round-trips, the interpreter and trace semantics, grading, flowcharts, shape recognition, handwriting, the AI engine, remote config, and an end-to-end engine smoke test — **242 tests across 18 files**.
+- **Vitest** covers parsers, generators, round-trips, the interpreter and trace semantics, grading, flowcharts, shape recognition, handwriting, the AI engine, remote config, and an end-to-end engine smoke test — **256 tests across 20 files**.
 - **Real compilers** — generated C (`gcc -std=c11`) and C++ (`g++ -std=c++17`) are compiled and executed; generated Python runs under `python`. Tests skip gracefully if a tool is absent.
 - **Playwright** runs the app in a real browser at desktop and mobile sizes: dashboard, theme, role switching, command palette, running and visualising code, conversion, flowchart, SmartBoard rectangle + handwriting (including a drawn L), lesson quiz, assignment submission, and teacher flows for creating lessons/assignments and adding students — **12 UI tests**, screenshots included. Two production-only checks cover the static export under /lowe-codelab/ and a real reload with the browser offline.\n- **Dependency audit** — 
 pm audit --omit=dev reports 0 vulnerabilities on the shipped stack (Next 16.5.1 / React 19).
@@ -209,5 +209,7 @@ pm audit --omit=dev reports 0 vulnerabilities on the shipped stack (Next 16.5.1 
 ## Verification report\n\nSee [docs/VERIFICATION.md](docs/VERIFICATION.md) for the exact commands, test counts, compiler runs and browser checks used for this release.\n\n## License
 
 MIT © 2026 Lowe Tekam. See [LICENSE](LICENSE).
+
+
 
 

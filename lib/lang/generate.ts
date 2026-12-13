@@ -640,6 +640,14 @@ class Generator {
       case 'input': {
         const lines: string[] = [];
         if (statement.prompt) lines.push(line(`// prompt: ${JSON.stringify(statement.prompt)}`));
+        // Pseudocode INPUT defaults to a number unless the variable is already
+        // known to be text. Emit an explicit declaration so a Python string
+        // input survives a round-trip.
+        if (statement.inputType === 'string') {
+          lines.push(line(`DECLARE ${statement.name} AS STRING`));
+        } else if (statement.inputType === 'bool') {
+          lines.push(line(`DECLARE ${statement.name} AS BOOLEAN`));
+        }
         lines.push(line(`INPUT ${statement.name}`));
         return lines;
       }

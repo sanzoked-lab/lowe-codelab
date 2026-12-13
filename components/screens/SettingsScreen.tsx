@@ -21,7 +21,7 @@ import {
   Upload,
   User,
 } from 'lucide-react';
-import { actions, useAppData } from '@/lib/data/store';
+import { actions, currentStudent, useAppData } from '@/lib/data/store';
 import { saveAISettings, testRemote } from '@/lib/ai/remote';
 import { downloadFile } from '@/lib/utils';
 import { Modal } from '@/components/ui/Modal';
@@ -39,6 +39,8 @@ const NAV: Array<{ id: Tab; label: string; icon: typeof Palette }> = [
 export function SettingsScreen() {
   const data = useAppData();
   const toast = useToast();
+  const isTeacher = data.role === 'teacher';
+  const learner = currentStudent(data);
   const [tab, setTab] = useState<Tab>('appearance');
   const [baseUrl, setBaseUrl] = useState(data.ai.remote?.baseUrl ?? 'https://api.openai.com/v1');
   const [model, setModel] = useState(data.ai.remote?.model ?? 'gpt-4o-mini');
@@ -170,14 +172,16 @@ export function SettingsScreen() {
                 </div>
                 <div className="setting-row">
                   <span className="avatar lg" aria-hidden="true">
-                    {data.teacher.name.slice(0, 1)}
+                    {(isTeacher ? data.teacher.name : learner.name).slice(0, 1)}
                   </span>
                   <div className="grow">
-                    <b>{data.teacher.name}</b>
-                    <p>{data.teacher.email} · Teacher</p>
+                    <b>{isTeacher ? data.teacher.name : learner.name}</b>
+                    <p>
+                      {isTeacher ? data.teacher.email : learner.email} · {isTeacher ? 'Teacher' : 'Student'}
+                    </p>
                   </div>
-                  <span className="badge success">
-                    <User size={11} /> Owner
+                  <span className={`badge ${isTeacher ? 'success' : 'violet'}`}>
+                    <User size={11} /> {isTeacher ? 'Owner' : 'Learner'}
                   </span>
                 </div>
                 <div className="setting-row">

@@ -257,7 +257,7 @@ export function ClassroomScreen() {
           </div>
           <div className="roster">
             {rows.map((row, index) => {
-              const isMe = row.student.id === data.currentStudentId;
+              const isMe = !isTeacher && row.student.id === data.currentStudentId;
               return (
                 <div
                   className="roster-row"
@@ -598,3 +598,4 @@ export function ClassroomScreen() {
     </div>
   );
 }
+

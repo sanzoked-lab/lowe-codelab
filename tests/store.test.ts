@@ -44,6 +44,26 @@ describe('store progression and privacy', () => {
     expect(after.activity.some((event) => event.type === 'lesson_completed' && event.message.includes(lesson.title))).toBe(true);
   });
 
+  it('marks a lesson in progress on open and logs the start once', () => {
+    actions.startLesson('lesson-5');
+
+    const started = getAppData();
+    const record = started.progress.find(
+      (entry) => entry.lessonId === 'lesson-5' && entry.studentId === started.currentStudentId,
+    );
+    expect(record?.status).toBe('in_progress');
+    expect(record?.percent).toBe(0);
+
+    const starts = () =>
+      getAppData().activity.filter(
+        (event) => event.type === 'lesson_started' && event.message.includes('Arrays & Lists'),
+      ).length;
+    expect(starts()).toBe(1);
+
+    actions.startLesson('lesson-5');
+    expect(starts()).toBe(1);
+  });
+
   it('recalculates progress and does not re-award the completion bonus after an edit', () => {
     const data = getAppData();
     const lesson = data.lessons.find((entry) => entry.id === 'lesson-4');
@@ -112,4 +132,5 @@ describe('store progression and privacy', () => {
     expect(execution.output).toEqual(['45']);
   });
 });
+
 

@@ -108,9 +108,11 @@ export function LabScreen({ initialTab }: LabScreenProps) {
     setDiagnostics([]);
   };
 
-  const run = (openTrace = false) => {
+  const run = (openTrace = false, sourceOverride?: string, languageOverride?: Language) => {
     setRunning(true);
-    const current = parse(code, language);
+    const source = sourceOverride ?? code;
+    const sourceLanguage = languageOverride ?? language;
+    const current = parse(source, sourceLanguage);
     const errors = current.diagnostics.filter((diagnostic) => diagnostic.severity === 'error');
     setDiagnostics(current.diagnostics);
     if (errors.length > 0) {
@@ -151,8 +153,12 @@ export function LabScreen({ initialTab }: LabScreenProps) {
   };
 
   const insertFromBoard = (text: string) => {
-    const next = code.trim().length > 0 ? `${code.replace(/\s+$/, '')}\n${text}` : text;
+    const sample = SAMPLE_PROGRAMS[language].trim();
+    const untouched = code.trim().length === 0 || code.trim() === sample;
+    const next = untouched ? text : `${code.replace(/\s+$/, '')}\n${text}`;
     setCode(next);
+    setResult(null);
+    setDiagnostics([]);
     setMode('code');
   };
 
@@ -344,13 +350,14 @@ export function LabScreen({ initialTab }: LabScreenProps) {
                     setLanguage(nextLanguage);
                     actions.updateWorkspace({ language: nextLanguage });
                     setResult(null);
+                    setDiagnostics([]);
                     toast({ title: 'Converted code is now the source', tone: 'success' });
                   }}
                   onOpenInLab={(nextCode, nextLanguage) => {
                     setCode(nextCode);
                     setLanguage(nextLanguage);
-                    setResult(null);
-                    toast({ title: 'Loaded into the editor', message: 'Press Run to execute it.', tone: 'info' });
+                    actions.updateWorkspace({ language: nextLanguage });
+                    run(false, nextCode, nextLanguage);
                   }}
                 />
               ) : sideTab === 'trace' ? (
@@ -404,6 +411,7 @@ export function LabScreen({ initialTab }: LabScreenProps) {
     </div>
   );
 }
+
 
 
 

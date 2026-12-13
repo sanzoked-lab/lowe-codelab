@@ -474,7 +474,13 @@ export const actions = {
     if (!lesson) return;
     const before = getLessonProgress(state, lessonId);
     if (before.status !== 'not_started') return;
-    const result = withProgress(state, lessonId, state.currentStudentId, (record) => recalc(record, lesson));
+    const result = withProgress(state, lessonId, state.currentStudentId, (record) => {
+      const recalculated = recalc(record, lesson);
+      // Opening a lesson is progress even before the first block is completed.
+      return recalculated.status === 'not_started'
+        ? { ...recalculated, status: 'in_progress' }
+        : recalculated;
+    });
     commit(
       logActivity(result.data, {
         studentId: state.currentStudentId,

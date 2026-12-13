@@ -79,6 +79,12 @@ test.describe('code lab', () => {
     await page.locator('.seg').getByRole('button', { name: 'Python' }).click();
     await page.getByTestId('convert-run').click();
     await expect(page.locator('.lab-side')).toContainText('input(', { timeout: 20_000 });
+
+    // The converter's Run button should load and execute the generated program.
+    await page.locator('.lab-side').getByRole('button', { name: 'Run', exact: true }).click();
+    await expect(page.getByLabel('Program source')).toHaveValue(/input\(/);
+    await expect(page.locator('.output-console')).toContainText('The sum is 11');
+
     await settle(page);
     await page.screenshot({ path: 'docs/screens/conversion-studio.png', fullPage: true });
 

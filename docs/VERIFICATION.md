@@ -23,7 +23,7 @@ This is the evidence behind the release: what was executed, on what stack, and w
 | Check | Command | Result |
 | --- | --- | --- |
 | Strict types | `npm run typecheck` | 0 errors |
-| Unit / engine suite | `npm test` | **242 tests passed**, 18 files, 0 failed |
+| Unit / engine suite | `npm test` | **256 tests passed**, 20 files, 0 failed |
 | Production static export | `npm run build` | Success, 4 static routes |
 | GitHub Pages base path | `GITHUB_PAGES=true npm run build` + server | Success; assets resolve under `/lowe-codelab/` |
 | Browser suite — desktop + mobile | `npx playwright test` | **12 UI tests passed**, 0 failed (2 production-only checks skipped) |
@@ -99,6 +99,8 @@ Screenshots from these runs are in [`docs/screens/`](screens/).
 - Repository: <https://github.com/sanzoked-lab/lowe-codelab>
 - Live site: <https://sanzoked-lab.github.io/lowe-codelab/>
 - Workflow: `.github/workflows/deploy.yml` (typecheck → tests → static export with `/lowe-codelab` base path → GitHub Pages)
-- CI: `.github/workflows/ci.yml` (typecheck, 242 unit tests, build, Playwright with Chromium)
+- CI: `.github/workflows/ci.yml` (typecheck, 256 unit tests, build, Playwright with Chromium)
+
+
 
 

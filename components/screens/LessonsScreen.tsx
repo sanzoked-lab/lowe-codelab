@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { BookOpen, CheckCircle2, FilePlus2, Filter, Search, Sparkles } from 'lucide-react';
 import { actions, currentStudent, useAppData } from '@/lib/data/store';
-import { getLessonProgress, studentStats } from '@/lib/data/selectors';
+import { classSummary, getLessonProgress, studentStats } from '@/lib/data/selectors';
 import { blankLesson } from '@/lib/data/seed';
 import { navigate } from '@/lib/router';
 import { LessonCard } from '@/components/LessonCard';
@@ -44,6 +44,7 @@ export function LessonsScreen() {
 
   const published = data.lessons.filter((lesson) => lesson.published);
   const stats = studentStats(data, data.currentStudentId);
+  const summary = classSummary(data);
   const inProgress = data.progress.filter(
     (entry) => entry.studentId === data.currentStudentId && entry.status === 'in_progress',
   ).length;
@@ -102,10 +103,10 @@ export function LessonsScreen() {
             <div className="stat accent">
               <div className="stat-label">Class completion</div>
               <div className="stat-value">
-                {stats.completionPercent}
+                {summary.averageCompletion}
                 <small>%</small>
               </div>
-              <div className="stat-foot">This student</div>
+              <div className="stat-foot">Across the class</div>
             </div>
           </>
         ) : (
@@ -225,7 +226,8 @@ export function LessonsScreen() {
             <LessonCard
               key={lesson.id}
               lesson={lesson}
-              progress={getLessonProgress(data, lesson.id)}
+              progress={isTeacher ? undefined : getLessonProgress(data, lesson.id)}
+              showStatus={!isTeacher}
               onClick={() => navigate('lesson', lesson.id)}
             />
           ))}

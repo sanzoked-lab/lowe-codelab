@@ -256,7 +256,7 @@ export function LessonScreen({ lessonId }: { lessonId: string }) {
         <div className="lesson-content">
           {lesson.blocks.map((block, index) => {
             const Icon = BLOCK_ICON[block.type];
-            const isDone = completed.has(block.id);
+            const isDone = !preview && completed.has(block.id);
             return (
               <section className="block" id={`block-${block.id}`} key={block.id}>
                 <div className="block-head">
@@ -393,41 +393,59 @@ export function LessonScreen({ lessonId }: { lessonId: string }) {
         </div>
 
         <aside className="lesson-outline">
-          <div className="panel">
-            <div className="panel-head">
-              <div>
-                <div className="panel-title">
-                  <Zap size={16} /> Lesson progress
-                </div>
-                <div className="panel-sub">
-                  {completed.size} of {lesson.blocks.length} blocks
-                </div>
-              </div>
-            </div>
-            <div className="panel-body">
-              <div className="bar lg">
-                <span style={{ width: `${percent}%` }} />
-              </div>
-              <div className="row" style={{ marginTop: 8, justifyContent: 'space-between' }}>
-                <span className="tiny">{percent}% complete</span>
-                <span className="badge">+{challengeXp + (lessonComplete ? 120 : 0)} XP</span>
-              </div>
-              {lesson.objectives.length > 0 ? (
-                <div style={{ marginTop: 14 }}>
-                  <div className="field-label" style={{ marginBottom: 5 }}>
-                    You will be able to
+          {preview ? (
+            <div className="panel">
+              <div className="panel-head">
+                <div>
+                  <div className="panel-title">
+                    <Eye size={16} /> Preview mode
                   </div>
-                  <ul style={{ paddingLeft: 16, margin: 0, display: 'grid', gap: 4 }}>
-                    {lesson.objectives.map((objective) => (
-                      <li key={objective} className="tiny" style={{ color: 'var(--text-soft)' }}>
-                        {objective}
-                      </li>
-                    ))}
-                  </ul>
+                  <div className="panel-sub">Student progress is hidden</div>
                 </div>
-              ) : null}
+              </div>
+              <div className="panel-body">
+                <p className="tiny">
+                  Open the Classroom to review learner progress. Previews never change a student&apos;s record.
+                </p>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="panel">
+              <div className="panel-head">
+                <div>
+                  <div className="panel-title">
+                    <Zap size={16} /> Lesson progress
+                  </div>
+                  <div className="panel-sub">
+                    {completed.size} of {lesson.blocks.length} blocks
+                  </div>
+                </div>
+              </div>
+              <div className="panel-body">
+                <div className="bar lg">
+                  <span style={{ width: `${percent}%` }} />
+                </div>
+                <div className="row" style={{ marginTop: 8, justifyContent: 'space-between' }}>
+                  <span className="tiny">{percent}% complete</span>
+                  <span className="badge">+{challengeXp + (lessonComplete ? 120 : 0)} XP</span>
+                </div>
+                {lesson.objectives.length > 0 ? (
+                  <div style={{ marginTop: 14 }}>
+                    <div className="field-label" style={{ marginBottom: 5 }}>
+                      You will be able to
+                    </div>
+                    <ul style={{ paddingLeft: 16, margin: 0, display: 'grid', gap: 4 }}>
+                      {lesson.objectives.map((objective) => (
+                        <li key={objective} className="tiny" style={{ color: 'var(--text-soft)' }}>
+                          {objective}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          )}
 
           <div className="panel">
             <div className="panel-head">
@@ -439,7 +457,7 @@ export function LessonScreen({ lessonId }: { lessonId: string }) {
               <div className="outline-list">
                 {lesson.blocks.map((block, index) => {
                   const Icon = BLOCK_ICON[block.type];
-                  const done = completed.has(block.id);
+                  const done = !preview && completed.has(block.id);
                   return (
                     <button
                       key={block.id}
@@ -758,3 +776,4 @@ function ChallengeBlock({
     </div>
   );
 }
+
