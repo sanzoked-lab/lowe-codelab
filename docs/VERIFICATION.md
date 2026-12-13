@@ -1,4 +1,4 @@
-# Verification report — Lowe CodeLab 1.0.0
+# Verification report — Lowe CodeLab 1.0.1
 
 Date: 2026-12-14
 
@@ -23,11 +23,12 @@ This is the evidence behind the release: what was executed, on what stack, and w
 | Check | Command | Result |
 | --- | --- | --- |
 | Strict types | `npm run typecheck` | 0 errors |
-| Unit / engine suite | `npm test` | **229 tests passed**, 16 files, 0 failed |
+| Unit / engine suite | `npm test` | **242 tests passed**, 18 files, 0 failed |
 | Production static export | `npm run build` | Success, 4 static routes |
 | GitHub Pages base path | `GITHUB_PAGES=true npm run build` + server | Success; assets resolve under `/lowe-codelab/` |
-| Browser suite — desktop + mobile | `npx playwright test` | **12 tests passed**, 0 failed |
+| Browser suite — desktop + mobile | `npx playwright test` | **12 UI tests passed**, 0 failed (2 production-only checks skipped) |
 | Static-export browser test | `PLAYWRIGHT_BASE_URL=… npx playwright test e2e/static.spec.ts` | Passed (boot, run code, manifest + icon 200) |
+| Offline PWA test | `PLAYWRIGHT_BASE_URL=… npx playwright test e2e/offline.spec.ts` | Passed (service worker, online reload, then real offline reload) |
 | Production dependency audit | `npm audit --omit=dev` | **0 vulnerabilities** |
 
 ### What the unit suite covers
@@ -42,6 +43,8 @@ This is the evidence behind the release: what was executed, on what stack, and w
 - Shape recognition: line, arrow, rectangle, ellipse, diamond, triangle, freeform
 - Handwriting ($1 recognizer): O/0, V, L, S, custom templates, confidence monotonicity
 - AI engine: explanations, complexity, reviews, tutor hints, prompt→pseudocode, lesson outlines, remote client
+- Every lesson code/flowchart example parses, executes with advertised output, and converts/compiles for C, C++ and Python
+- Store progression: quiz completion bonus, lesson-edit recalculation, no duplicate XP, API-key redaction
 
 ### What the browser suite covers
 
@@ -58,6 +61,11 @@ This is the evidence behind the release: what was executed, on what stack, and w
 11. Mobile (Pixel 7): dashboard and Code Lab usable with no horizontal overflow
 12. Mobile: drawer navigation reaches the lesson library
 
+Production-only checks:
+
+13. Static export boots under the GitHub Pages /lowe-codelab/ base path and runs code
+14. After one online visit, the app reloads with the browser set offline
+
 Screenshots from these runs are in [`docs/screens/`](screens/).
 
 ## Feature evidence map
@@ -69,10 +77,11 @@ Screenshots from these runs are in [`docs/screens/`](screens/).
 | Flowcharts | Layout unit tests + browser SVG render |
 | SmartBoard shapes | 15 unit tests + browser rectangle snap |
 | Handwriting | 10 unit tests + browser `L` recognition and insert |
-| Lessons / quizzes / challenges | Seed content + browser lesson flow + completion unit tests |
+| Lessons / quizzes / challenges | Seed content + browser lesson flow + completion unit tests + all examples compiled |
 | Assignments / auto-grading | Grade unit tests + browser submission at 100% |
 | Classroom | Roster/analytics selectors + browser add-student flow |
-| AI tutor | 55 AI unit tests + browser hint flow |
+| AI tutor | 55 AI unit tests + browser hint and prompt-to-program flow |
+| Offline / PWA | Service worker + real offline reload in Playwright |
 | Themes / responsiveness | Browser light/dark + mobile overflow checks |
 | Security | 0 production audit vulnerabilities; no `eval`/`new Function` in runtime |
 
@@ -90,4 +99,6 @@ Screenshots from these runs are in [`docs/screens/`](screens/).
 - Repository: <https://github.com/sanzoked-lab/lowe-codelab>
 - Live site: <https://sanzoked-lab.github.io/lowe-codelab/>
 - Workflow: `.github/workflows/deploy.yml` (typecheck → tests → static export with `/lowe-codelab` base path → GitHub Pages)
-- CI: `.github/workflows/ci.yml` (typecheck, 229 unit tests, build, Playwright with Chromium)
+- CI: `.github/workflows/ci.yml` (typecheck, 242 unit tests, build, Playwright with Chromium)
+
+

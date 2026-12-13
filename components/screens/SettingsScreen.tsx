@@ -22,7 +22,7 @@ import {
   User,
 } from 'lucide-react';
 import { actions, useAppData } from '@/lib/data/store';
-import { testRemote } from '@/lib/ai/remote';
+import { saveAISettings, testRemote } from '@/lib/ai/remote';
 import { downloadFile } from '@/lib/utils';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
@@ -53,9 +53,9 @@ export function SettingsScreen() {
       toast({ title: 'Fill in the endpoint, model and key', tone: 'error' });
       return;
     }
-    actions.setAISettings({
-      remote: { baseUrl: baseUrl.trim(), model: model.trim(), apiKey: apiKey.trim() },
-    });
+    const remote = { baseUrl: baseUrl.trim(), model: model.trim(), apiKey: apiKey.trim() };
+    actions.setAISettings({ remote });
+    saveAISettings({ remote });
     toast({
       title: 'AI model connected',
       message: 'Tutor requests now use your endpoint. The key stays in this browser.',
@@ -295,6 +295,7 @@ export function SettingsScreen() {
                       className="btn btn-danger"
                       onClick={() => {
                         actions.setAISettings({ remote: null });
+                        saveAISettings({ remote: null });
                         setApiKey('');
                         toast({ title: 'Back to the on-device tutor', tone: 'info' });
                       }}
@@ -348,7 +349,7 @@ export function SettingsScreen() {
                         actions.exportData(),
                         'application/json',
                       );
-                      toast({ title: 'Backup downloaded', tone: 'success' });
+                      toast({ title: 'Backup downloaded', message: 'API keys are not included.', tone: 'success' });
                     }}
                   >
                     <Download size={15} /> Export
@@ -517,3 +518,4 @@ export function SettingsScreen() {
     </div>
   );
 }
+

@@ -70,6 +70,7 @@ export function hydrateStore(): void {
       teacher: parsed.teacher ?? SEED_DATA.teacher,
       classroom: parsed.classroom ?? SEED_DATA.classroom,
       ai: parsed.ai ?? SEED_DATA.ai,
+      progress: migrateProgress(parsed.progress ?? SEED_DATA.progress),
       workspace: {
         ...SEED_DATA.workspace,
         ...(parsed.workspace ?? {}),
@@ -206,6 +207,29 @@ function recalc(
   };
 }
 
+function markLessonBonus(
+  data: AppData,
+  lessonId: string,
+  studentId: string,
+): AppData {
+  return {
+    ...data,
+    progress: data.progress.map((entry) =>
+      entry.lessonId === lessonId && entry.studentId === studentId
+        ? { ...entry, bonusAwarded: true }
+        : entry,
+    ),
+  };
+}
+
+function migrateProgress(progress: LessonProgress[]): LessonProgress[] {
+  return progress.map((entry) =>
+    entry.status === 'completed' && entry.bonusAwarded === undefined
+      ? { ...entry, bonusAwarded: true }
+      : entry,
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /* Actions                                                             */
 /* ------------------------------------------------------------------ */
@@ -240,11 +264,25 @@ export const actions = {
   saveLesson(lesson: Lesson): void {
     const exists = state.lessons.some((entry) => entry.id === lesson.id);
     const nextLesson = { ...lesson, updatedAt: nowIso() };
+    const progress = exists
+      ? state.progress.map((entry) => {
+          if (entry.lessonId !== lesson.id) return entry;
+          const recalculated = recalc(entry, nextLesson);
+          return {
+            ...recalculated,
+            // Editing a completed lesson must not let a learner earn the
+            // completion bonus twice. If the edit itself makes a lesson
+            // complete, do not award retroactively either.
+            bonusAwarded: entry.bonusAwarded ?? recalculated.status === 'completed',
+          };
+        })
+      : state.progress;
     commit({
       ...state,
       lessons: exists
         ? state.lessons.map((entry) => (entry.id === lesson.id ? nextLesson : entry))
         : [nextLesson, ...state.lessons],
+      progress,
     });
   },
 
@@ -386,7 +424,8 @@ export const actions = {
       });
     }
     const wasComplete = before.status === 'completed';
-    if (!wasComplete && result.record.status === 'completed') {
+    if (!wasComplete && result.record.status === 'completed' && !result.record.bonusAwarded) {
+      next = markLessonBonus(next, lessonId, studentId);
       next = awardXp(next, studentId, 120);
       next = logActivity(next, {
         studentId,
@@ -406,6 +445,7 @@ export const actions = {
   ): void {
     const lesson = state.lessons.find((entry) => entry.id === lessonId);
     if (!lesson) return;
+    const before = getLessonProgress(state, lessonId, state.currentStudentId);
     const result = withProgress(state, lessonId, state.currentStudentId, (record) => {
       const completed = correct
         ? Array.from(new Set([...record.completedBlockIds, blockId]))
@@ -415,7 +455,18 @@ export const actions = {
         lesson,
       );
     });
-    commit(result.data);
+    let next = result.data;
+    if (before.status !== 'completed' && result.record.status === 'completed' && !result.record.bonusAwarded) {
+      next = markLessonBonus(next, lessonId, state.currentStudentId);
+      next = awardXp(next, state.currentStudentId, 120);
+      next = logActivity(next, {
+        studentId: state.currentStudentId,
+        type: 'lesson_completed',
+        message: `Completed “${lesson.title}”`,
+        xp: 120,
+      });
+    }
+    commit(next);
   },
 
   startLesson(lessonId: string): void {
@@ -478,12 +529,30 @@ export const actions = {
   resetDemo(): void {
     const fresh = structuredClone(SEED_DATA);
     state = fresh;
+    try {
+      if (typeof window !== 'undefined') {
+        const keys: string[] = [];
+        for (let index = 0; index < window.localStorage.length; index += 1) {
+          const key = window.localStorage.key(index);
+          if (!key) continue;
+          if (key.startsWith('lowe-codelab:assignment:') || key === 'lowe-codelab:ai-settings:v1') {
+            keys.push(key);
+          }
+        }
+        keys.forEach((key) => window.localStorage.removeItem(key));
+      }
+    } catch {
+      // Storage can be blocked; reset still works in memory.
+    }
     persist();
     emit();
   },
 
   exportData(): string {
-    return JSON.stringify(state, null, 2);
+    // Never export an API key. The remote model is re-entered by the teacher
+    // after restoring a backup.
+    const safe: AppData = { ...state, ai: { remote: null } };
+    return JSON.stringify(safe, null, 2);
   },
 
   importData(json: string): void {
@@ -494,6 +563,8 @@ export const actions = {
     commit({
       ...structuredClone(SEED_DATA),
       ...parsed,
+      ai: parsed.ai?.remote?.apiKey?.trim() ? parsed.ai : { remote: null },
+      progress: migrateProgress(parsed.progress ?? SEED_DATA.progress),
       workspace: {
         ...SEED_DATA.workspace,
         ...(parsed.workspace ?? {}),
@@ -508,3 +579,4 @@ export const actions = {
 
 /** Browser storage key, exported for the pre-paint theme bootstrap. */
 export const THEME_STORAGE_KEY = STORAGE_KEY;
+

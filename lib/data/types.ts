@@ -123,6 +123,8 @@ export interface LessonProgress {
   lessonId: string;
   completedBlockIds: string[];
   quizScores: Record<string, number>;
+  /** True once the one-time lesson-completion XP has been awarded. */
+  bonusAwarded?: boolean;
   percent: number;
   status: LessonStatus;
   secondsSpent: number;
@@ -176,3 +178,4 @@ export interface QuizAnswer {
   selectedIndex: number;
   correct: boolean;
 }
+

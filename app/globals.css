@@ -4841,3 +4841,77 @@ html[data-motion='reduced'] *::after {
 .viz-code .code-pre {
   overflow-x: hidden;
 }
+
+/* Prompt-to-program panel inside the tutor */
+.ai-generate {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.ai-generate-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.ai-generate-row {
+  display: flex;
+  gap: 6px;
+}
+
+.ai-generate-row input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-solid);
+  font-size: 11.5px;
+}
+
+[data-theme='dark'] .ai-generate-row input {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.ai-generate-row input:focus {
+  outline: none;
+  border-color: var(--brand);
+}
+
+.ai-generate-result {
+  padding: 9px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  animation: rise 0.25s var(--ease) both;
+}
+
+.ai-generate-result ul {
+  margin: 4px 0 4px 16px;
+  padding: 0;
+  color: var(--muted);
+}
+
+.ai-generate-code {
+  max-height: 132px;
+  overflow: auto;
+  margin: 6px 0;
+  padding: 8px;
+  border-radius: 7px;
+  background: var(--code-bg);
+  color: var(--code-text);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 1.6;
+  white-space: pre;
+}

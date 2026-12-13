@@ -20,8 +20,9 @@ const nextConfig = {
   turbopack: { root },
   env: {
     NEXT_PUBLIC_BASE_PATH: basePath,
-    NEXT_PUBLIC_APP_VERSION: '1.0.0',
+    NEXT_PUBLIC_APP_VERSION: '1.0.1',
   },
 };
 
 export default nextConfig;
+

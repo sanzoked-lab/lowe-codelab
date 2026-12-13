@@ -91,6 +91,14 @@ test.describe('code lab', () => {
     await expect(page.getByText('AI tutor', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Hint', exact: true }).click();
     await expect(page.locator('.ai-msg.bot').last()).not.toBeEmpty();
+
+    await page.getByTestId('ai-prompt').fill('factorial of a number');
+    await page.getByTestId('ai-generate').click();
+    await expect(page.getByTestId('ai-generate-use')).toBeVisible();
+    await page.getByTestId('ai-generate-use').click();
+    await expect(page.getByLabel('Program source')).toHaveValue(/FOR|WHILE/i);
+    await settle(page);
+    await page.screenshot({ path: 'docs/screens/ai-generator.png', fullPage: true });
   });
 });
 
@@ -184,6 +192,8 @@ test.describe('lessons and assignments', () => {
     await page.screenshot({ path: 'docs/screens/assignment-passed.png', fullPage: true });
   });
 });
+
+
 
 
 

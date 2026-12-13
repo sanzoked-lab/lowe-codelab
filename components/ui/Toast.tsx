@@ -31,24 +31,51 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
   const counter = useRef(0);
   const timers = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
+  const itemsRef = useRef<ToastItem[]>([]);
 
-  const dismiss = useCallback((id: number) => {
-    setItems((current) => current.filter((item) => item.id !== id));
-    const timer = timers.current.get(id);
-    if (timer) clearTimeout(timer);
-    timers.current.delete(id);
+  const commitItems = useCallback((update: (current: ToastItem[]) => ToastItem[]) => {
+    setItems((current) => {
+      const next = update(current);
+      itemsRef.current = next;
+      return next;
+    });
   }, []);
+
+  const dismiss = useCallback(
+    (id: number) => {
+      commitItems((current) => current.filter((item) => item.id !== id));
+      const timer = timers.current.get(id);
+      if (timer) clearTimeout(timer);
+      timers.current.delete(id);
+    },
+    [commitItems],
+  );
 
   const push = useCallback(
     (input: ToastInput) => {
+      // Re-notifying the same event should refresh the existing toast rather
+      // than stacking duplicates (e.g. Run followed immediately by Visualise).
+      const duplicate = itemsRef.current.find(
+        (item) => item.title === input.title && item.message === input.message,
+      );
+      const duration = input.duration ?? 4200;
+      if (duplicate) {
+        const existingTimer = timers.current.get(duplicate.id);
+        if (existingTimer) clearTimeout(existingTimer);
+        timers.current.set(
+          duplicate.id,
+          setTimeout(() => dismiss(duplicate.id), duration),
+        );
+        return;
+      }
+
       counter.current += 1;
       const id = counter.current;
       const item: ToastItem = { ...input, id, tone: input.tone ?? 'success' };
-      setItems((current) => [...current.slice(-3), item]);
-      const timer = setTimeout(() => dismiss(id), input.duration ?? 4200);
-      timers.current.set(id, timer);
+      commitItems((current) => [...current.slice(-3), item]);
+      timers.current.set(id, setTimeout(() => dismiss(id), duration));
     },
-    [dismiss],
+    [commitItems, dismiss],
   );
 
   useEffect(() => {

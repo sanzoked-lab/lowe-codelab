@@ -107,6 +107,7 @@ export function Sidebar({ open, onNavigate }: SidebarProps) {
               if (!isTeacher) {
                 actions.setRole('teacher');
                 toast({ title: 'Teacher Studio', message: 'Lesson tools and the full classroom are unlocked.', tone: 'info' });
+                onNavigate();
               }
             }}
           >
@@ -120,6 +121,7 @@ export function Sidebar({ open, onNavigate }: SidebarProps) {
               if (isTeacher) {
                 actions.setRole('student');
                 toast({ title: 'Student Lab', message: `You are now viewing as ${student.name}.`, tone: 'info' });
+                onNavigate();
               }
             }}
           >
@@ -188,7 +190,14 @@ export function Sidebar({ open, onNavigate }: SidebarProps) {
           )}
         </div>
 
-        <button type="button" className="side-profile" onClick={() => navigate('settings')}>
+        <button
+          type="button"
+          className="side-profile"
+          onClick={() => {
+            navigate('settings');
+            onNavigate();
+          }}
+        >
           <Avatar
             name={isTeacher ? data.teacher.name : student.name}
             tone={isTeacher ? 'blue' : 'violet'}

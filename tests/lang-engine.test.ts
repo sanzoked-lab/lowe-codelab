@@ -193,6 +193,22 @@ describe('Python parser', () => {
     expect(errorsOf(result).length).toBeGreaterThan(0);
   });
 
+  it('executes for-each over a list and exports it to pseudocode', () => {
+    const source = 'numbers = [12, 45, 7, 33, 28]\nlargest = numbers[0]\nfor n in numbers:\n    if n > largest:\n        largest = n\nprint(largest)';
+    const parsed = parse(source, 'python');
+    expect(errorsOf(parsed), formatErrors(parsed)).toHaveLength(0);
+    const execution = runProgram(parsed.program);
+    expect(execution.ok, execution.error ?? '').toBe(true);
+    expect(execution.output).toEqual(['45']);
+
+    const exported = convert(source, 'python', 'pseudocode');
+    expect(errorsOf(exported), formatErrors(exported)).toHaveLength(0);
+    const reparsed = parse(exported.code, 'pseudocode');
+    const rerun = runProgram(reparsed.program);
+    expect(rerun.ok, rerun.error ?? '').toBe(true);
+    expect(rerun.output).toEqual(['45']);
+  });
+
   it('parses for-range with an exclusive end', () => {
     const result = parse('for i in range(0, 3):\n    print(i)', 'python');
     expect(errorsOf(result), formatErrors(result)).toHaveLength(0);
@@ -375,4 +391,5 @@ describe('defensive behaviour', () => {
     expect(result.diagnostics.some((entry) => entry.severity === 'error')).toBe(true);
   });
 });
+
 

@@ -44,6 +44,7 @@ export function SmartBoard({ onInsert }: SmartBoardProps) {
   const strokesRef = useRef<Stroke[]>([]);
   const currentRef = useRef<Point[]>([]);
   const drawingRef = useRef(false);
+  const erasingRef = useRef(false);
 
   const replaceStrokes = useCallback((next: Stroke[]) => {
     strokesRef.current = next;
@@ -69,7 +70,7 @@ export function SmartBoard({ onInsert }: SmartBoardProps) {
       return;
     }
     const result = recognizeHandwriting(nextStrokes, DEFAULT_GLYPH_TEMPLATES);
-    setText(result.text);
+    setText(result.text.replace(/↵/g, '\n'));
     setConfidence(result.confidence);
   }, []);
 
@@ -122,7 +123,7 @@ export function SmartBoard({ onInsert }: SmartBoardProps) {
     setBusy(true);
     try {
       const found = recognizeShapes(existing);
-      const useful = found.filter((shape) => shape.confidence >= 0.4 || shape.kind !== 'freeform');
+      const useful = found.filter((shape) => shape.kind !== 'freeform' && shape.confidence >= 0.45);
       setShapes(useful);
       if (useful.length === 0) {
         toast({ title: 'No clear shapes found', tone: 'info', message: 'Try larger, closed shapes.' });
@@ -180,6 +181,14 @@ export function SmartBoard({ onInsert }: SmartBoardProps) {
               type="button"
               className={`board-tool${mode === 'shapes' ? ' on' : ''}`}
               onClick={() => {
+                if (mode === 'text' && strokesRef.current.length > 0) {
+                  clear();
+                  toast({
+                    title: 'Canvas cleared',
+                    message: 'Shape mode starts from a clean board.',
+                    tone: 'info',
+                  });
+                }
                 setMode('shapes');
                 setText('');
                 setConfidence(0);
@@ -189,8 +198,17 @@ export function SmartBoard({ onInsert }: SmartBoardProps) {
             </button>
             <button
               type="button"
-              data-testid="board-handwriting" className={`board-tool${mode === 'text' ? ' on' : ''}`}
+              data-testid="board-handwriting"
+              className={`board-tool${mode === 'text' ? ' on' : ''}`}
               onClick={() => {
+                if (mode === 'shapes' && strokesRef.current.length > 0) {
+                  clear();
+                  toast({
+                    title: 'Canvas cleared',
+                    message: 'Handwriting mode starts from a clean board.',
+                    tone: 'info',
+                  });
+                }
                 setMode('text');
                 setShapes([]);
                 recognizeText(strokesRef.current);
@@ -218,6 +236,7 @@ export function SmartBoard({ onInsert }: SmartBoardProps) {
               if (event.button !== 0) return;
               const point = pointFromEvent(event);
               if (tool === 'eraser') {
+                erasingRef.current = true;
                 eraseAt(point);
                 return;
               }
@@ -226,8 +245,15 @@ export function SmartBoard({ onInsert }: SmartBoardProps) {
               setCurrent([point]);
             }}
             onPointerMove={(event) => {
-              if (!drawingRef.current) return;
               const point = pointFromEvent(event);
+              if (erasingRef.current) {
+                if (event.buttons === 0) erasingRef.current = false;
+                else {
+                  eraseAt(point);
+                  return;
+                }
+              }
+              if (!drawingRef.current) return;
               const previous = currentRef.current;
               const last = previous[previous.length - 1];
               if (last && Math.hypot(point.x - last.x, point.y - last.y) < 2.2) return;
@@ -236,6 +262,7 @@ export function SmartBoard({ onInsert }: SmartBoardProps) {
               setCurrent(next);
             }}
             onPointerUp={(event) => {
+              erasingRef.current = false;
               if (!drawingRef.current) return;
               const point = pointFromEvent(event);
               const finished = [...currentRef.current, point];
@@ -245,11 +272,13 @@ export function SmartBoard({ onInsert }: SmartBoardProps) {
               finishStroke(finished);
             }}
             onPointerCancel={() => {
+              erasingRef.current = false;
               currentRef.current = [];
               setCurrent([]);
               drawingRef.current = false;
             }}
             onPointerLeave={() => {
+              erasingRef.current = false;
               if (!drawingRef.current) return;
               const finished = currentRef.current;
               currentRef.current = [];

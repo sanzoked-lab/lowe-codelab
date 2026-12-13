@@ -377,8 +377,7 @@ export function LabScreen({ initialTab }: LabScreenProps) {
                     </div>
                   ) : (
                     <p className="tiny">
-                      Decisions show Yes/No branches. Loops point back to their condition. Click a node to
-                      jump to its line when tracing.
+                      Decisions show Yes/No branches. Loops point back to their condition.
                     </p>
                   )}
                 </div>
@@ -389,6 +388,12 @@ export function LabScreen({ initialTab }: LabScreenProps) {
                     language={language}
                     output={result?.output}
                     error={result && !result.ok ? result.error : null}
+                    onUseCode={(nextCode, nextLanguage) => {
+                      setCode(nextCode);
+                      setLanguage(nextLanguage);
+                      actions.updateWorkspace({ language: nextLanguage });
+                      setResult(null);
+                    }}
                   />
                 </div>
               )}
@@ -399,6 +404,7 @@ export function LabScreen({ initialTab }: LabScreenProps) {
     </div>
   );
 }
+
 
 
 

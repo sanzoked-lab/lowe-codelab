@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Bot, Lightbulb, Loader2, ScanSearch, Send, Sparkles, Wand2 } from 'lucide-react';
+import { ArrowRight, Bot, Lightbulb, Loader2, ScanSearch, Send, Sparkles, Wand2 } from 'lucide-react';
 import type { Language } from '@/lib/lang/ast';
-import type { TutorReply } from '@/lib/ai/types';
-import { explainProgram, reviewProgram, tutorReply } from '@/lib/ai/engine';
+import type { GeneratedProgram, TutorReply } from '@/lib/ai/types';
+import { explainProgram, generateProgram, reviewProgram, tutorReply } from '@/lib/ai/engine';
 import { askRemote } from '@/lib/ai/remote';
 import { useAppData } from '@/lib/data/store';
 import { useToast } from '@/components/ui/Toast';
@@ -15,6 +15,7 @@ interface TutorProps {
   selectedLine?: number | null;
   output?: string[];
   error?: string | null;
+  onUseCode?: (code: string, language: Language) => void;
 }
 
 interface Message {
@@ -32,7 +33,7 @@ const PRESETS = [
   { label: 'Quiz', icon: Wand2, prompt: 'Quiz me on this code' },
 ];
 
-export function Tutor({ code, language, selectedLine, output, error }: TutorProps) {
+export function Tutor({ code, language, selectedLine, output, error, onUseCode }: TutorProps) {
   const data = useAppData();
   const toast = useToast();
   const remote = data.ai.remote;
@@ -46,6 +47,8 @@ export function Tutor({ code, language, selectedLine, output, error }: TutorProp
     },
   ]);
   const [input, setInput] = useState('');
+  const [prompt, setPrompt] = useState('');
+  const [generated, setGenerated] = useState<GeneratedProgram | null>(null);
   const [busy, setBusy] = useState(false);
   const counter = useRef(1);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -57,6 +60,23 @@ export function Tutor({ code, language, selectedLine, output, error }: TutorProp
   const push = (message: Omit<Message, 'id'>) => {
     counter.current += 1;
     setMessages((current) => [...current, { ...message, id: counter.current }]);
+  };
+
+  const buildFromPrompt = () => {
+    const description = prompt.trim();
+    if (!description) {
+      toast({ title: 'Describe the program first', tone: 'info' });
+      return;
+    }
+    try {
+      setGenerated(generateProgram(description));
+    } catch (error) {
+      toast({
+        title: 'Could not generate that program',
+        message: error instanceof Error ? error.message : 'Try a different description.',
+        tone: 'error',
+      });
+    }
   };
 
   const localReply = (question: string): TutorReply =>
@@ -184,6 +204,74 @@ export function Tutor({ code, language, selectedLine, output, error }: TutorProp
         </div>
       ) : null}
 
+      <div className="ai-generate">
+        <div className="ai-generate-head">
+          <Wand2 size={12} /> Build a program from a prompt
+        </div>
+        <div className="ai-generate-row">
+          <input
+            data-testid="ai-prompt"
+            value={prompt}
+            onChange={(event) => setPrompt(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                buildFromPrompt();
+              }
+            }}
+            placeholder="e.g. factorial of a number"
+            aria-label="Describe a program"
+          />
+          <button
+            type="button"
+            className="btn btn-soft btn-sm"
+            data-testid="ai-generate"
+            onClick={buildFromPrompt}
+          >
+            <Wand2 size={13} /> Generate
+          </button>
+        </div>
+        {generated ? (
+          <div className="ai-generate-result">
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <b>{generated.title}</b>
+              <span className="badge violet">{Math.round(generated.confidence * 100)}%</span>
+            </div>
+            <p className="tiny" style={{ marginTop: 4 }}>
+              {generated.explanation}
+            </p>
+            {generated.assumptions.length > 0 ? (
+              <ul className="tiny">
+                {generated.assumptions.map((assumption) => (
+                  <li key={assumption}>{assumption}</li>
+                ))}
+              </ul>
+            ) : null}
+            <pre className="ai-generate-code">{generated.code}</pre>
+            <div className="row">
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                data-testid="ai-generate-use"
+                onClick={() => {
+                  onUseCode?.(generated.code, 'pseudocode');
+                  toast({
+                    title: 'Program loaded into the editor',
+                    message: 'Review it, run it and convert it to any target.',
+                    tone: 'success',
+                  });
+                }}
+              >
+                <ArrowRight size={13} /> Load into editor
+              </button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setGenerated(null)}>
+                Dismiss
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </div>
+
       <div className="ai-actions">
         {PRESETS.map((preset) => {
           const Icon = preset.icon;
@@ -232,3 +320,5 @@ export function Tutor({ code, language, selectedLine, output, error }: TutorProp
     </div>
   );
 }
+
+

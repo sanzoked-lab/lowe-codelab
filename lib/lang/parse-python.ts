@@ -1168,6 +1168,7 @@ class PythonParser {
   private readonly functions: FunctionDef[] = [];
   private readonly symbols = new Map<string, ValueType>();
   private readonly functionReturns = new Map<string, ValueType>();
+  private syntheticCounter = 0;
 
   constructor(source: string) {
     this.lines = logicalLines(source, this.diagnostics);
@@ -1487,7 +1488,46 @@ class PythonParser {
       findMatching(iterTokens, 1) === iterTokens.length - 1;
 
     if (!isRange) {
-      this.error('Only "for <name> in range(...)" loops are supported.', line.line);
+      const iterable = this.parseExpressionTokens(iterTokens, line);
+      if (iterable && iterable.kind === 'var') {
+        this.syntheticCounter += 1;
+        const indexVariable = `__i${this.syntheticCounter}`;
+        const body = this.bodyAfterHeader(line, tokens, colon);
+        this.consumeLoopElse(line.indent);
+        this.symbols.set(variable, 'any');
+        this.symbols.set(indexVariable, 'number');
+        const element: Expr = {
+          kind: 'index',
+          name: iterable.name,
+          index: { kind: 'var', name: indexVariable, line: line.line },
+          line: line.line,
+        };
+        const bind: Statement = {
+          kind: 'declare',
+          name: variable,
+          varType: 'any',
+          init: element,
+          line: line.line,
+        };
+        return [
+          {
+            kind: 'forRange',
+            variable: indexVariable,
+            start: { kind: 'number', value: 0, line: line.line },
+            end: {
+              kind: 'call',
+              name: 'len',
+              args: [{ kind: 'var', name: iterable.name, line: line.line }],
+              line: line.line,
+            },
+            step: null,
+            inclusive: false,
+            body: [bind, ...body],
+            line: line.line,
+          },
+        ];
+      }
+      this.error('Only "for <name> in range(...)" or "for <name> in <list>" loops are supported.', line.line);
       if (colon >= 0) this.bodyAfterHeader(line, tokens, colon);
       else this.skipSuite(line.indent);
       return [];

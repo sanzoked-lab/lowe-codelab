@@ -58,6 +58,17 @@ function AppInner() {
   }, []);
 
   useEffect(() => {
+    if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) return;
+    const base = process.env.NEXT_PUBLIC_BASE_PATH || '';
+    const register = () => {
+      navigator.serviceWorker.register(`${base}/sw.js`, { scope: `${base}/` }).catch(() => undefined);
+    };
+    if (document.readyState === 'complete') register();
+    else window.addEventListener('load', register, { once: true });
+    return () => window.removeEventListener('load', register);
+  }, []);
+
+  useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)');
     const apply = () => {
       const resolved = data.theme === 'system' ? (media.matches ? 'dark' : 'light') : data.theme;
@@ -280,3 +291,4 @@ export default function App() {
     </ToastProvider>
   );
 }
+

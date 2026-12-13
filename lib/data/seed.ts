@@ -701,6 +701,7 @@ const PROGRESS: LessonProgress[] = [
     quizScores: { 'l1-b5': 100, 'l1-b7': 100 },
     percent: 100,
     status: 'completed',
+    bonusAwarded: true,
     secondsSpent: 1460,
     updatedAt: '2026-12-10T17:30:00.000Z',
   },
@@ -721,6 +722,7 @@ const PROGRESS: LessonProgress[] = [
     quizScores: { 'l1-b5': 100, 'l1-b7': 100 },
     percent: 100,
     status: 'completed',
+    bonusAwarded: true,
     secondsSpent: 980,
     updatedAt: '2026-12-06T10:00:00.000Z',
   },
@@ -731,6 +733,7 @@ const PROGRESS: LessonProgress[] = [
     quizScores: { 'l2-b3': 100, 'l2-b6': 100 },
     percent: 100,
     status: 'completed',
+    bonusAwarded: true,
     secondsSpent: 1320,
     updatedAt: '2026-12-11T15:20:00.000Z',
   },
@@ -751,6 +754,7 @@ const PROGRESS: LessonProgress[] = [
     quizScores: { 'l1-b5': 100, 'l1-b7': 50 },
     percent: 100,
     status: 'completed',
+    bonusAwarded: true,
     secondsSpent: 1100,
     updatedAt: '2026-12-09T12:00:00.000Z',
   },
@@ -771,6 +775,7 @@ const PROGRESS: LessonProgress[] = [
     quizScores: { 'l3-b3': 100, 'l3-b6': 100 },
     percent: 100,
     status: 'completed',
+    bonusAwarded: true,
     secondsSpent: 1580,
     updatedAt: '2026-12-13T19:00:00.000Z',
   },
@@ -1039,3 +1044,4 @@ export function blankBlock(type: LessonBlock['type']): LessonBlock {
       };
   }
 }
+

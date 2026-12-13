@@ -108,6 +108,22 @@ export function LessonBuilder({ open, lesson, onClose }: LessonBuilderProps) {
       toast({ title: 'A lesson needs a title', tone: 'error' });
       return;
     }
+    if (draft.blocks.length === 0) {
+      toast({ title: 'Add at least one block', message: 'A published lesson needs content.', tone: 'error' });
+      return;
+    }
+    const ungraded = draft.blocks.find(
+      (block): block is Extract<LessonBlock, { type: 'challenge' }> =>
+        block.type === 'challenge' && block.tests.length === 0,
+    );
+    if (ungraded) {
+      toast({
+        title: 'A challenge has no tests',
+        message: `Add at least one test to “${ungraded.title}”.`,
+        tone: 'error',
+      });
+      return;
+    }
     const next: Lesson = {
       ...draft,
       title: draft.title.trim(),
