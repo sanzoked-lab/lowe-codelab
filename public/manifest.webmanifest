@@ -1,0 +1,18 @@
+{
+  "name": "Lowe CodeLab",
+  "short_name": "CodeLab",
+  "description": "An intelligent visual programming classroom for teachers and students.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#05070e",
+  "theme_color": "#05070e",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

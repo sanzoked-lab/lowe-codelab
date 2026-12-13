@@ -1,0 +1,38 @@
+{
+  "name": "lowe-codelab",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lowe CodeLab — an intelligent visual programming classroom for teachers and students.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "typecheck": "tsc --noEmit",
+    "verify": "npm run typecheck && npm run test && npm run build"
+  },
+  "dependencies": {
+    "@fontsource-variable/jetbrains-mono": "^5.1.0",
+    "@fontsource-variable/manrope": "^5.1.0",
+    "lucide-react": "^0.468.0",
+    "next": "^16.5.1",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  },
+  "license": "MIT",
+  "repository": "github:sanzoked-lab/lowe-codelab",
+  "homepage": "https://sanzoked-lab.github.io/lowe-codelab/",
+  "engines": {
+    "node": ">=20.9.0"
+  }
+}
