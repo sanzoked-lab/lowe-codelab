@@ -15,6 +15,7 @@ Built as a mobile-first web app with **Next.js 16 · React 19 · TypeScript**, s
 | Area | What it does |
 | --- | --- |
 | **Teacher Studio** | SmartBoard canvas, lesson builder with six block types, assignment builder with auto-grading tests, roster, join code, announcements, class analytics |
+| **Formula Studio** | Write a formula and an increment; generate a complete loop program with execution output, variables, iteration details, step-by-step explanation and one-click handoff to the Code Lab |
 | **Student Lab** | Interactive lesson player, quizzes with explanations, coding challenges with hints and tests, assignments, XP, streaks, progress charts |
 | **SmartBoard** | Pen/eraser, shape recognition with geometric correction (line, arrow, rectangle, ellipse, diamond, triangle), single-stroke handwriting recognition, handwriting → code |
 | **Conversion Engine** | Pseudocode ⇄ Python ⇄ C ⇄ C++, with line-anchored diagnostics for anything that cannot be translated safely |
@@ -46,11 +47,15 @@ Built as a mobile-first web app with **Next.js 16 · React 19 · TypeScript**, s
 | --- | --- |
 | ![Classroom](docs/screens/classroom.png) | ![Settings](docs/screens/settings.png) |
 
+| Formula Studio | AI generator |
+| --- | --- |
+| ![Formula Studio](docs/screens/formula-studio.png) | ![AI generator](docs/screens/ai-generator.png) |
+
 ---
 
 ## Quick start
 
-Requirements: **Node.js 20+** (developed on Node 26), npm. Optional for full engine verification: `gcc`, `g++` and `python` on `PATH`.
+Requirements: **Node.js 20.9+** (developed on Node 26), npm. Optional for full engine verification: `gcc`, `g++` and `python` on `PATH`.
 
 ```bash
 git clone https://github.com/sanzoked-lab/lowe-codelab.git
@@ -104,6 +109,7 @@ components/
   FlowchartView.tsx      SVG flowchart rendering + zoom
 lib/
   lang/                  lexers/parsers → shared AST → generators
+  formula/               formula + increment → complete loop program + execution details
   runtime/               interpreter, trace capture, grading
   flowchart/             AST → laid-out flowchart graph
   sketch/                shape fitting, Ramer–Douglas–Peucker, $1 recognizer
@@ -183,10 +189,11 @@ For a custom domain or root deployment, remove `GITHUB_PAGES` from the workflow 
 
 ## Testing and verification
 
-- **Vitest** covers parsers, generators, round-trips, the interpreter and trace semantics, grading, flowcharts, shape recognition, handwriting, the AI engine, remote config, and an end-to-end engine smoke test — **256 tests across 20 files**.
+- **Vitest** covers parsers, generators, round-trips, the interpreter and trace semantics, grading, flowcharts, shape recognition, handwriting, the AI engine, formula generation, remote config, and end-to-end engine smoke tests — **266 tests across 21 files**.
 - **Real compilers** — generated C (`gcc -std=c11`) and C++ (`g++ -std=c++17`) are compiled and executed; generated Python runs under `python`. Tests skip gracefully if a tool is absent.
-- **Playwright** runs the app in a real browser at desktop and mobile sizes: dashboard, theme, role switching, command palette, running and visualising code, conversion, flowchart, SmartBoard rectangle + handwriting (including a drawn L), lesson quiz, assignment submission, and teacher flows for creating lessons/assignments and adding students — **12 UI tests**, screenshots included. Two production-only checks cover the static export under /lowe-codelab/ and a real reload with the browser offline.\n- **Dependency audit** — 
-pm audit --omit=dev reports 0 vulnerabilities on the shipped stack (Next 16.5.1 / React 19).
+- **Playwright** exercises dashboard, theme, roles, command palette, running/visualising code, conversion, flowcharts, SmartBoard shape + handwriting, Formula Studio, lesson quiz, assignment submission, teacher lesson/assignment creation, roster changes, settings, and mobile layouts — **14 UI tests**, screenshots included.
+- **Production-only checks** cover the static export under `/lowe-codelab/` and a real offline reload powered by the service worker.
+- **Dependency audit** — `npm audit --omit=dev` reports 0 vulnerabilities on the shipped stack (Next 16.5.1 / React 19).
 - Run the whole thing with `npm run verify`, then `npm run test:e2e`.
 
 ## Known limitations
@@ -206,11 +213,11 @@ pm audit --omit=dev reports 0 vulnerabilities on the shipped stack (Next 16.5.1 
 - PDF/printable lesson export and LMS import
 - Per-student assignment feedback threads
 
-## Verification report\n\nSee [docs/VERIFICATION.md](docs/VERIFICATION.md) for the exact commands, test counts, compiler runs and browser checks used for this release.\n\n## License
+## Verification report
+
+See [docs/VERIFICATION.md](docs/VERIFICATION.md) for the exact commands, test counts, compiler runs and browser checks used for this release.
+
+## License
 
 MIT © 2026 Lowe Tekam. See [LICENSE](LICENSE).
-
-
-
-
 

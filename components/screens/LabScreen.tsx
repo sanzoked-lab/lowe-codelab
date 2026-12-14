@@ -10,6 +10,7 @@ import {
   PenTool,
   Play,
   RotateCcw,
+  Sigma,
   Sparkles,
   TriangleAlert,
   Workflow,
@@ -23,6 +24,7 @@ import { runProgram } from '@/lib/runtime/interpreter';
 import type { RunResult } from '@/lib/runtime/types';
 import { buildFlowchart } from '@/lib/flowchart/build';
 import { actions, useAppData } from '@/lib/data/store';
+import { navigate } from '@/lib/router';
 import { copyText } from '@/lib/utils';
 import { useToast } from '@/components/ui/Toast';
 import { CodeEditor } from '@/components/CodeEditor';
@@ -31,6 +33,7 @@ import { Visualizer } from '@/components/lab/Visualizer';
 import { Tutor } from '@/components/lab/Tutor';
 import { FlowchartView } from '@/components/FlowchartView';
 import { SmartBoard } from '@/components/SmartBoard';
+import { FormulaStudio } from '@/components/formula/FormulaStudio';
 
 type SideTab = 'convert' | 'trace' | 'flow' | 'tutor';
 
@@ -52,7 +55,9 @@ function diagnosticLabel(diagnostic: Diagnostic): string {
 export function LabScreen({ initialTab }: LabScreenProps) {
   const data = useAppData();
   const toast = useToast();
-  const [mode, setMode] = useState<'code' | 'board'>(initialTab === 'board' ? 'board' : 'code');
+  const [mode, setMode] = useState<'code' | 'board' | 'formula'>(
+    initialTab === 'board' ? 'board' : initialTab === 'formula' ? 'formula' : 'code',
+  );
   const [language, setLanguage] = useState<Language>(data.workspace.language);
   const [code, setCode] = useState(data.workspace.drafts[data.workspace.language] ?? SAMPLE_PROGRAMS[data.workspace.language]);
   const [inputs, setInputs] = useState(data.workspace.inputs);
@@ -71,10 +76,16 @@ export function LabScreen({ initialTab }: LabScreenProps) {
       setMode('board');
       return;
     }
+    if (initialTab === 'formula') {
+      setMode('formula');
+      return;
+    }
     if (initialTab && ['convert', 'trace', 'flow', 'tutor'].includes(initialTab)) {
       setMode('code');
       setSideTab(initialTab as SideTab);
+      return;
     }
+    setMode('code');
   }, [initialTab]);
 
   useEffect(() => {
@@ -152,6 +163,11 @@ export function LabScreen({ initialTab }: LabScreenProps) {
     }
   };
 
+  const setStudioMode = (next: 'code' | 'board' | 'formula') => {
+    setMode(next);
+    navigate('lab', undefined, next === 'code' ? undefined : next);
+  };
+
   const insertFromBoard = (text: string) => {
     const sample = SAMPLE_PROGRAMS[language].trim();
     const untouched = code.trim().length === 0 || code.trim() === sample;
@@ -159,7 +175,25 @@ export function LabScreen({ initialTab }: LabScreenProps) {
     setCode(next);
     setResult(null);
     setDiagnostics([]);
-    setMode('code');
+    setStudioMode('code');
+  };
+
+  const useFormulaProgram = (nextCode: string, visualise: boolean) => {
+    setCode(nextCode);
+    setLanguage('pseudocode');
+    actions.updateWorkspace({ language: 'pseudocode' });
+    setResult(null);
+    setDiagnostics([]);
+    setStudioMode('code');
+    if (visualise) {
+      run(true, nextCode, 'pseudocode');
+    } else {
+      toast({
+        title: 'Formula loaded into the Code Lab',
+        message: 'Run it, convert it or step through the trace.',
+        tone: 'success',
+      });
+    }
   };
 
   const detectedLabel = LANGUAGE_LABELS[detected];
@@ -168,29 +202,53 @@ export function LabScreen({ initialTab }: LabScreenProps) {
     <div className="stack" style={{ gap: 14 }}>
       <div className="lab-head">
         <div>
-          <div className="eyebrow">{mode === 'board' ? 'SMART WHITEBOARD' : 'INTELLIGENT WORKSPACE'}</div>
-          <h1>{mode === 'board' ? 'SmartBoard studio' : data.role === 'teacher' ? 'Teacher studio' : 'Code Lab'}</h1>
+          <div className="eyebrow">
+            {mode === 'board'
+              ? 'SMART WHITEBOARD'
+              : mode === 'formula'
+                ? 'TEACHER TOOL · FORMULA → CODE'
+                : 'INTELLIGENT WORKSPACE'}
+          </div>
+          <h1>
+            {mode === 'board'
+              ? 'SmartBoard studio'
+              : mode === 'formula'
+                ? 'Formula studio'
+                : data.role === 'teacher'
+                  ? 'Teacher studio'
+                  : 'Code Lab'}
+          </h1>
           <p>
             {mode === 'board'
               ? 'Draw an algorithm or write code by hand. Shapes snap to clean geometry; handwriting becomes editable text.'
-              : 'Write it, run it, watch it think, then translate it to Python, C or C++ — with a tutor that helps without spoiling.'}
+              : mode === 'formula'
+                ? 'Write the formula and the increment. Get a complete loop program, execution output, variables and a step-by-step explanation instantly.'
+                : 'Write it, run it, watch it think, then translate it to Python, C or C++ — with a tutor that helps without spoiling.'}
           </p>
         </div>
         <div className="row">
-          {mode === 'board' ? (
-            <button type="button" className="btn" onClick={() => setMode('code')}>
+          {mode !== 'code' ? (
+            <button type="button" className="btn" onClick={() => setStudioMode('code')}>
               <ArrowLeft size={15} /> Back to code
             </button>
-          ) : (
-            <button type="button" className="btn" onClick={() => setMode('board')}>
+          ) : null}
+          {mode !== 'formula' && data.role === 'teacher' ? (
+            <button type="button" className="btn" onClick={() => setStudioMode('formula')}>
+              <Sigma size={15} /> Formula studio
+            </button>
+          ) : null}
+          {mode !== 'board' ? (
+            <button type="button" className="btn" onClick={() => setStudioMode('board')}>
               <PenTool size={15} /> SmartBoard
             </button>
-          )}
+          ) : null}
         </div>
       </div>
 
       {mode === 'board' ? (
         <SmartBoard onInsert={insertFromBoard} />
+      ) : mode === 'formula' ? (
+        <FormulaStudio onUseProgram={useFormulaProgram} />
       ) : (
         <div className="lab-grid">
           <div className="lab-main">
@@ -411,6 +469,7 @@ export function LabScreen({ initialTab }: LabScreenProps) {
     </div>
   );
 }
+
 
 
 

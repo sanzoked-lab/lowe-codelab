@@ -1,4 +1,4 @@
-# Verification report — Lowe CodeLab 1.0.1
+# Verification report — Lowe CodeLab 1.1.0
 
 Date: 2026-12-14
 
@@ -23,10 +23,10 @@ This is the evidence behind the release: what was executed, on what stack, and w
 | Check | Command | Result |
 | --- | --- | --- |
 | Strict types | `npm run typecheck` | 0 errors |
-| Unit / engine suite | `npm test` | **256 tests passed**, 20 files, 0 failed |
+| Unit / engine suite | `npm test` | **266 tests passed**, 21 files, 0 failed |
 | Production static export | `npm run build` | Success, 4 static routes |
 | GitHub Pages base path | `GITHUB_PAGES=true npm run build` + server | Success; assets resolve under `/lowe-codelab/` |
-| Browser suite — desktop + mobile | `npx playwright test` | **12 UI tests passed**, 0 failed (2 production-only checks skipped) |
+| Browser suite — desktop + mobile | `npx playwright test` | **14 UI tests passed**, 0 failed (2 production-only checks skipped) |
 | Static-export browser test | `PLAYWRIGHT_BASE_URL=… npx playwright test e2e/static.spec.ts` | Passed (boot, run code, manifest + icon 200) |
 | Offline PWA test | `PLAYWRIGHT_BASE_URL=… npx playwright test e2e/offline.spec.ts` | Passed (service worker, online reload, then real offline reload) |
 | Production dependency audit | `npm audit --omit=dev` | **0 vulnerabilities** |
@@ -45,6 +45,7 @@ This is the evidence behind the release: what was executed, on what stack, and w
 - AI engine: explanations, complexity, reviews, tutor hints, prompt→pseudocode, lesson outlines, remote client
 - Every lesson code/flowchart example parses, executes with advertised output, and converts/compiles for C, C++ and Python
 - Store progression: quiz completion bonus, lesson-edit recalculation, no duplicate XP, API-key redaction
+- Formula Studio: formula + increment compilation, repeat/while modes, compound assignments, formatted output, variable-collision avoidance, live execution details and conversion/execution in all four targets
 
 ### What the browser suite covers
 
@@ -60,11 +61,13 @@ This is the evidence behind the release: what was executed, on what stack, and w
 10. Settings: light theme + reduced motion toggle
 11. Mobile (Pixel 7): dashboard and Code Lab usable with no horizontal overflow
 12. Mobile: drawer navigation reaches the lesson library
+13. Formula Studio: write a formula + increment, see generated code and live details, open it in the Code Lab, and visualise the execution
+14. Mobile Formula Studio: live generation and details with no horizontal overflow
 
 Production-only checks:
 
-13. Static export boots under the GitHub Pages /lowe-codelab/ base path and runs code
-14. After one online visit, the app reloads with the browser set offline
+15. Static export boots under the GitHub Pages /lowe-codelab/ base path and runs code
+16. After one online visit, the app reloads with the browser set offline
 
 Screenshots from these runs are in [`docs/screens/`](screens/).
 
@@ -81,6 +84,7 @@ Screenshots from these runs are in [`docs/screens/`](screens/).
 | Assignments / auto-grading | Grade unit tests + browser submission at 100% |
 | Classroom | Roster/analytics selectors + browser add-student flow |
 | AI tutor | 55 AI unit tests + browser hint and prompt-to-program flow |
+| Formula Studio | 10 formula-engine tests + browser live-generation/handoff flow |
 | Offline / PWA | Service worker + real offline reload in Playwright |
 | Themes / responsiveness | Browser light/dark + mobile overflow checks |
 | Security | 0 production audit vulnerabilities; no `eval`/`new Function` in runtime |
@@ -99,7 +103,7 @@ Screenshots from these runs are in [`docs/screens/`](screens/).
 - Repository: <https://github.com/sanzoked-lab/lowe-codelab>
 - Live site: <https://sanzoked-lab.github.io/lowe-codelab/>
 - Workflow: `.github/workflows/deploy.yml` (typecheck → tests → static export with `/lowe-codelab` base path → GitHub Pages)
-- CI: `.github/workflows/ci.yml` (typecheck, 256 unit tests, build, Playwright with Chromium)
+- CI: `.github/workflows/ci.yml` (typecheck, 266 unit tests, build, Playwright with Chromium)
 
 
 

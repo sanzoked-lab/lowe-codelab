@@ -41,3 +41,18 @@ test('mobile navigation opens the drawer and reaches settings', async ({ page })
   await page.screenshot({ path: 'docs/screens/mobile-lessons.png', fullPage: false });
 });
 
+test('formula studio is usable on mobile without overflow', async ({ page }) => {
+  await page.goto('/#/lab?tab=formula');
+  await expect(page.getByRole('heading', { name: 'Formula studio' })).toBeVisible();
+  await expect(page.locator('.formula-result')).toContainText('total = total + i');
+
+  await page.getByLabel('Formula · repeated every pass').fill('total = total + 2');
+  await expect(page.locator('.formula-result')).toContainText('total = total + 2');
+  await expect(page.locator('.formula-metrics')).toContainText('10');
+
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(1);
+  await page.screenshot({ path: 'docs/screens/mobile-formula.png', fullPage: false });
+});

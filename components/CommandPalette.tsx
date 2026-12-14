@@ -9,6 +9,7 @@ import {
   PenTool,
   Search,
   Settings,
+  Sigma,
   TrendingUp,
   Users,
   ArrowRight,
@@ -49,6 +50,16 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
     const base: Command[] = [
       go('home', 'Overview', LayoutDashboard),
       go('lab', 'Code Lab & SmartBoard', PenTool),
+      ...(data.role === 'teacher'
+        ? [{
+            id: 'formula-studio',
+            group: 'Go to',
+            label: 'Formula studio',
+            hint: 'formula + increment → code',
+            icon: Sigma,
+            run: () => navigate('lab', undefined, 'formula'),
+          } satisfies Command]
+        : []),
       go('lessons', 'Lesson library', BookOpen),
       go('assignments', 'Assignments', FileCode2),
       data.role === 'teacher' ? go('classroom', 'Classroom', Users) : go('progress', 'My progress', TrendingUp),
@@ -201,3 +212,4 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
     document.body,
   );
 }
+

@@ -4915,3 +4915,238 @@ html[data-motion='reduced'] *::after {
   line-height: 1.6;
   white-space: pre;
 }
+
+/* Formula Studio */
+.formula-studio {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+  align-items: start;
+}
+
+@media (min-width: 1100px) {
+  .formula-studio {
+    grid-template-columns: minmax(340px, 0.82fr) minmax(0, 1.18fr);
+    gap: 18px;
+  }
+}
+
+.formula-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.formula-title {
+  font-size: clamp(1.35rem, 2.6vw, 1.75rem);
+  line-height: 1.1;
+  margin-top: -2px;
+}
+
+.formula-intro {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--muted);
+  margin-bottom: 2px;
+}
+
+.formula-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.formula-presets .chip {
+  cursor: pointer;
+  font-size: 10.5px;
+  padding: 4px 8px;
+}
+
+.formula-presets .chip:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+.formula-mono {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+.formula-result {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.formula-details {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.formula-details-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.formula-details-head h3 {
+  margin-top: 5px;
+  font-size: 18px;
+}
+
+.formula-summary {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-soft);
+}
+
+.formula-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.formula-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-2);
+  min-width: 0;
+}
+
+.formula-metric span {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.formula-metric b {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.formula-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.formula-block-title {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.formula-vars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.formula-var {
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface-solid);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.formula-var b {
+  color: var(--brand);
+  margin-left: 3px;
+}
+
+.formula-explain {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-soft);
+}
+
+.formula-explain li::marker {
+  color: var(--brand);
+  font-weight: 800;
+}
+
+.formula-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding-top: 4px;
+}
+
+.formula-steps {
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+  color: var(--faint);
+}
+
+.formula-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 30px 16px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.formula-empty svg {
+  color: var(--brand);
+}
+
+.formula-empty b {
+  color: var(--text);
+  font-size: 13px;
+}
+
+.formula-empty p {
+  font-size: 11.5px;
+}
+
+.formula-error {
+  color: var(--danger);
+}
+
+@media (max-width: 560px) {
+  .formula-form .seg {
+    flex-direction: column;
+  }
+  .formula-form .seg button {
+    flex: 1 1 auto !important;
+    height: auto;
+    min-height: 36px;
+    white-space: normal;
+  }
+}
+.formula-explain code {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--text);
+}

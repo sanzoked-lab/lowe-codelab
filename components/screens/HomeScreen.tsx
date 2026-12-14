@@ -11,6 +11,7 @@ import {
   GraduationCap,
   Layers,
   PenTool,
+  Sigma,
   Sparkles,
   Target,
   TrendingUp,
@@ -253,7 +254,7 @@ export function HomeScreen() {
           ? [
               { label: 'SmartBoard', hint: 'Draw and recognise', icon: PenTool, tone: '', go: () => navigate('lab', undefined, 'board') },
               { label: 'Lesson builder', hint: 'Create and publish', icon: BookOpen, tone: 'violet', go: () => navigate('lessons') },
-              { label: 'Assignments', hint: 'Write and auto-grade', icon: Award, tone: 'cyan', go: () => navigate('assignments') },
+              { label: 'Formula studio', hint: 'Formula + increment → code', icon: Sigma, tone: 'cyan', go: () => navigate('lab', undefined, 'formula') },
               { label: 'Classroom', hint: 'Progress and roster', icon: Users, tone: 'success', go: () => navigate('classroom') },
             ]
           : [
