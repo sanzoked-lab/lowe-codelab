@@ -46,7 +46,9 @@ test.describe('shell, theme and roles', () => {
 
   test('command palette searches and navigates', async ({ page }) => {
     await page.goto('/');
-    await page.keyboard.press('Control+k');
+    const search = page.getByRole('button', { name: 'Search lessons, assignments and actions' });
+    await expect(search).toBeVisible();
+    await search.click();
     const dialog = page.getByRole('dialog', { name: 'Search' });
     await expect(dialog).toBeVisible();
     await dialog.getByPlaceholder(/Search lessons/).fill('loops');
