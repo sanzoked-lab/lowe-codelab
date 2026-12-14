@@ -2,7 +2,7 @@
 
 **An intelligent visual programming classroom — smart whiteboard, handwriting and shape recognition, multi-language conversion, a step-through logic visualizer, lessons, auto-graded assignments and class analytics.**
 
-Built as a mobile-first web app with **Next.js 16 · React 19 · TypeScript**, static-exported, offline-first, with light and dark themes.
+Built as a mobile-first web app with **Next.js 16 · React 19 · TypeScript**, static-exported and offline-first, with an optional self-hosted cloud classroom. Light and dark themes.
 
 [Live demo](https://sanzoked-lab.github.io/lowe-codelab/) · [Source](https://github.com/sanzoked-lab/lowe-codelab) · [Report an issue](https://github.com/sanzoked-lab/lowe-codelab/issues)
 
@@ -16,14 +16,17 @@ Built as a mobile-first web app with **Next.js 16 · React 19 · TypeScript**, s
 | --- | --- |
 | **Teacher Studio** | SmartBoard canvas, lesson builder with six block types, assignment builder with auto-grading tests, roster, join code, announcements, class analytics |
 | **Formula Studio** | Write a formula and an increment; generate a complete loop program with execution output, variables, iteration details, step-by-step explanation and one-click handoff to the Code Lab |
+| **Cloud classroom** | Optional self-hosted backend: real teacher/student accounts, classes, 6-character join codes, shared workspace sync, server-side native execution and managed AI |
+| **Native execution** | Compile and run C, C++ and Python on the classroom server with timeouts and output limits; the browser stays on the safe interpreter by default |
 | **Student Lab** | Interactive lesson player, quizzes with explanations, coding challenges with hints and tests, assignments, XP, streaks, progress charts |
 | **SmartBoard** | Pen/eraser, shape recognition with geometric correction (line, arrow, rectangle, ellipse, diamond, triangle), single-stroke handwriting recognition, handwriting → code |
 | **Conversion Engine** | Pseudocode ⇄ Python ⇄ C ⇄ C++, with line-anchored diagnostics for anything that cannot be translated safely |
 | **Logic Visualizer** | Executes the program in a safe interpreter and shows every step: current line, variables (with change animation), call stack, output, playback controls |
-| **Flowcharts** | Generated live from code: decisions with Yes/No branches, loops with back edges, merge points, zoom, clickable nodes |
-| **AI Tutor** | On-device explanation, static review, Socratic hints and quizzes. Optional connection to any OpenAI-compatible model |
+| **Flowcharts** | Build a diagram from input/output/process/decision/while steps, or generate one live from code; both produce executable pseudocode |
+| **AI Tutor** | On-device explanation, static review, Socratic hints and quizzes. Optional direct OpenAI-compatible model, or a server-managed classroom model |
+| **Curriculum packages** | Export lessons and assignments as a portable JSON package, import them as drafts, and print/save any lesson as a PDF |
 | **Premium UI** | Navy / electric blue / violet / cyan design system, fluid typography, motion, glass surfaces, responsive down to small phones, light + dark themes |
-| **Installable & offline** | PWA manifest + service worker: the app shell and assets load offline after one visit; classroom data never leaves the device |
+| **Installable & offline** | PWA manifest + service worker: the app shell and assets load offline after one visit; data stays in the browser until you opt into a cloud classroom |
 
 ## Screenshots
 
@@ -43,6 +46,10 @@ Built as a mobile-first web app with **Next.js 16 · React 19 · TypeScript**, s
 | --- | --- |
 | ![Flowchart](docs/screens/flowchart.png) | ![Mobile](docs/screens/mobile-home.png) |
 
+| Flowchart builder | Cloud classroom |
+| --- | --- |
+| ![Flowchart builder](docs/screens/flowchart-builder.png) | ![Cloud classroom student](docs/screens/cloud-student.png) |
+
 | Classroom | Settings |
 | --- | --- |
 | ![Classroom](docs/screens/classroom.png) | ![Settings](docs/screens/settings.png) |
@@ -55,7 +62,7 @@ Built as a mobile-first web app with **Next.js 16 · React 19 · TypeScript**, s
 
 ## Quick start
 
-Requirements: **Node.js 20.9+** (developed on Node 26), npm. Optional for full engine verification: `gcc`, `g++` and `python` on `PATH`.
+Requirements: **Node.js 20.9+** for the app; **Node.js 22.13+** for the optional cloud server. Optional for full engine verification: `gcc`, `g++` and `python` on `PATH`.
 
 ```bash
 git clone https://github.com/sanzoked-lab/lowe-codelab.git
@@ -66,6 +73,15 @@ npm run dev
 
 Open <http://localhost:3000>. No account, API key or database is required.
 
+### Optional cloud classroom
+
+```bash
+npm run build
+npm run server
+```
+
+The server hosts the app and API at <http://localhost:4310>. In the app open **Settings → Cloud classroom**, create a teacher account, copy the join code, then register students with that code. See [server/README.md](server/README.md) for Docker, HTTPS, AI and security guidance.
+
 ### Scripts
 
 | Command | Purpose |
@@ -73,9 +89,12 @@ Open <http://localhost:3000>. No account, API key or database is required.
 | `npm run dev` | Development server |
 | `npm run build` | Static export to `out/` |
 | `npm test` | Vitest engine suites (language, runtime, flowchart, sketch, AI, integration) |
+| `npm run test:server` | Backend API tests (auth, classes, sync, execution, AI proxy) |
+| `npm run server` | Run the optional cloud classroom server |
 | `npm run typecheck` | Strict TypeScript check |
 | `npm run verify` | Typecheck + tests + production build |
-| `npm run test:e2e` | Playwright browser tests (desktop + mobile) |
+| `npm run verify:all` | Typecheck + unit + server + production build |
+| `npm run test:e2e` | Playwright browser tests (desktop, mobile, Firefox, WebKit) |
 | `npm run test:e2e -- --project=desktop` | Browser tests on desktop only |
 
 For local Playwright runs the configured default uses the installed Microsoft Edge (`PLAYWRIGHT_CHANNEL=msedge` can be set; CI installs Chromium). To test the exported site instead of the dev server:
@@ -100,7 +119,10 @@ components/
   App.tsx                shell, routing, theme, command palette
   screens/               Home, Lab, Lessons, Lesson, Assignments, Assignment,
                          Classroom, Progress, Settings
-  lab/                   Converter, Visualizer, Tutor
+  lab/                   Converter, Visualizer, Tutor, NativeRunner
+  settings/              Cloud classroom connection and sync
+  formula/               Formula Studio
+  flowchart/             visual flowchart authoring
   SmartBoard.tsx         pointer ink, shape + handwriting recognition
   LessonBuilder.tsx      six block types, AI outline drafting
   AssignmentBuilder.tsx  tests + starter code
@@ -111,18 +133,24 @@ lib/
   lang/                  lexers/parsers → shared AST → generators
   formula/               formula + increment → complete loop program + execution details
   runtime/               interpreter, trace capture, grading
-  flowchart/             AST → laid-out flowchart graph
+  flowchart/             AST → laid-out flowchart graph; flowchart builder → pseudocode
   sketch/                shape fitting, Ramer–Douglas–Peucker, $1 recognizer
   ai/                    explanations, reviews, tutor, prompt→program, lesson outlines
+  cloud/                 API client and cloud sync store
+  curriculum/            portable lesson/assignment packages
   data/                  seed data, localStorage store, selectors
   router.ts              hash router (static-export friendly)
+server/
+  app.mjs                Node HTTP API, SQLite, auth, workspace merge, execution, AI proxy
+  server.mjs             CLI entry
+  test/                  node:test API suite
 public/
   sw.js                  service worker: offline shell + static asset cache
 tests/                   Vitest suites
 e2e/                     Playwright specs
 ```
 
-Everything runs client-side. The static export can be hosted on GitHub Pages, any CDN or a school intranet.
+The app runs fully client-side. The optional cloud server adds accounts and sync without changing the offline-first default.
 
 ### Conversion engine
 
@@ -158,22 +186,35 @@ Recognition is geometric and deterministic, so it is fast and privacy-preserving
 
 ### AI tutor
 
-Two modes:
+Three modes:
 
 1. **On-device (default)** — deterministic, offline explanations, complexity estimates, static code review with rule-based findings, Socratic hints, predict-the-output quizzes, prompt-to-pseudocode for common classroom exercises, and lesson-outline generation. It never claims to have run code and never gives away a full solution on the first hint.
-2. **Remote (optional)** — Settings → AI model accepts any OpenAI-compatible `baseUrl`, model name and key. Requests go directly from the browser; the key stays in `localStorage`. If the endpoint fails, the tutor falls back to the on-device engine.
+2. **Direct remote (optional)** — Settings → AI model accepts any OpenAI-compatible `baseUrl`, model name and key. Requests go directly from the browser; the key stays in `localStorage`. If the endpoint fails, the tutor falls back to the on-device engine.
+3. **Classroom AI (cloud)** — when connected to a classroom server, the server proxies Ollama or any OpenAI-compatible provider. The provider key stays server-side, and the teacher can switch it off per browser. The bundled server is verified against local Ollama models.
 
 ---
 
 ## Data, privacy and accounts
 
-This build is intentionally **serverless and offline-first**. Lessons, classes, submissions, XP and drawings are stored in the browser's `localStorage` under `lowe-codelab:data:v1`. Nothing is uploaded, and there is no tracking.
+The app is **offline-first by default**. Lessons, classes, submissions, XP and drawings live in the browser's `localStorage` under `lowe-codelab:data:v1` until you explicitly connect a classroom server. There is no tracking.
 
-Consequences you should know:
+The optional self-hosted server adds:
 
-- Works on one device/browser. Use **Settings → Export** for a JSON backup and **Import** to restore or move it.
-- Clearing site data resets the workspace.
-- There is no real authentication or multi-device sync. The data layer is isolated in `lib/data/store.ts`; swap it for an API when you add a backend.
+- **Real accounts** — scrypt-hashed passwords and signed 7-day bearer tokens.
+- **Classes and join codes** — teacher-created classes with 6-character codes.
+- **Shared sync** — the class workspace is versioned; teacher writes replace the snapshot, student writes merge only that student's progress, submissions, activity and student card. Learners cannot overwrite lessons or other students.
+- **Server-side native execution** — C, C++, Python with a 5-second timeout and 32 KB output cap.
+- **Managed AI** — provider credentials stay on the server.
+
+Privacy notes:
+
+- Cloud is opt-in; disconnecting leaves the local copy untouched.
+- A teacher's OpenAI-compatible API key is stripped before any workspace upload, on both client and server.
+- Browser tokens are stored in `localStorage`; use HTTPS and trusted devices.
+- Student progress and submissions are reported by the browser. This is a classroom tool, not an exam-grade trusted assessment system.
+- Clearing site data resets the local workspace. Use **Settings → Export** for a backup and **Import** to restore.
+
+See [server/README.md](server/README.md) for the security model and limitations.
 
 ## Deployment
 
@@ -185,33 +226,48 @@ To deploy your own fork:
 2. Repository **Settings → Pages → Source: GitHub Actions**.
 3. The workflow publishes to `https://<owner>.github.io/lowe-codelab/`.
 
-For a custom domain or root deployment, remove `GITHUB_PAGES` from the workflow build step.
+For a custom domain or root deployment, remove `GITHUB_PAGES` from the workflow build step and point the domain/DNS at Pages. The domain and its DNS records must be owned by you; the repository cannot create them.
+
+### Self-hosted cloud
+
+The full classroom (static app + API + SQLite + native execution + AI proxy) can be hosted as one Node process:
+
+```bash
+docker compose up --build -d
+```
+
+Set `AUTH_SECRET`, `AI_BASE_URL`, `AI_MODEL` and `CORS_ORIGINS` in `.env`. The image builds the frontend, installs Python/gcc/g++, persists SQLite in a volume, and serves everything on port 4310. See [server/README.md](server/README.md) for VPS, reverse-proxy/HTTPS, Docker executor and backup notes.
 
 ## Testing and verification
 
-- **Vitest** covers parsers, generators, round-trips, the interpreter and trace semantics, grading, flowcharts, shape recognition, handwriting, the AI engine, formula generation, remote config, and end-to-end engine smoke tests — **266 tests across 21 files**.
+- **Vitest** covers parsers, generators, round-trips, the interpreter and trace semantics, grading, flowcharts, flowchart authoring, shape recognition, handwriting, the AI engine, formula generation, curriculum packages, remote config, and end-to-end engine smoke tests — **279 tests across 23 files**.
+- **Backend** — **10 `node:test` API tests** cover health, auth, duplicate accounts, token checks, teacher/student join codes, workspace permissions and merge behavior, AI-key stripping, Python and C execution, request limits, static serving and CORS.
 - **Real compilers** — generated C (`gcc -std=c11`) and C++ (`g++ -std=c++17`) are compiled and executed; generated Python runs under `python`. Tests skip gracefully if a tool is absent.
-- **Playwright** exercises dashboard, theme, roles, command palette, running/visualising code, conversion, flowcharts, SmartBoard shape + handwriting, Formula Studio, lesson quiz, assignment submission, teacher lesson/assignment creation, roster changes, settings, and mobile layouts — **14 UI tests**, screenshots included.
-- **Production-only checks** cover the static export under `/lowe-codelab/` and a real offline reload powered by the service worker.
+- **Playwright** exercises dashboard, theme, roles, command palette, running/visualising/converting code, flowcharts, SmartBoard shape + handwriting, Formula Studio, the visual flowchart builder, lesson quiz, assignment submission, teacher authoring, roster changes, settings, cloud registration/join/native execution, mobile layouts, Firefox and WebKit — **23 browser checks** when the cloud E2E server is configured, plus **2 production-only checks** (static export and offline reload).
+- **Accessibility** — axe-core WCAG 2 A/AA scan on five key pages with zero serious/critical violations; keyboard focus trapping in dialogs and a skip link.
 - **Dependency audit** — `npm audit --omit=dev` reports 0 vulnerabilities on the shipped stack (Next 16.5.1 / React 19).
-- Run the whole thing with `npm run verify`, then `npm run test:e2e`.
+- Run the client with `npm run verify`, the backend with `npm run test:server`, and browsers with `npm run test:e2e`.
 
 ## Known limitations
 
-- Interactive browser execution is interpreted, not native. The engine supports a classroom subset; pointers, classes, structs and module imports are rejected with diagnostics.
-- C string handling is limited to fixed buffers and simple input/output; complex string manipulation is flagged.
-- Handwriting recognition is single-stroke and case-insensitive (uppercase templates).
+- Browser execution is still a safe interpreter by default. Native C/C++/Python requires the optional cloud server.
+- The bundled `local` executor is process isolation, not a hostile-code sandbox. Use Docker mode on an isolated host for untrusted classes.
+- Handwriting recognition is single-stroke and case-insensitive (uppercase templates). Multi-stroke cursive OCR is not implemented.
 - Flowcharts of `break`/`continue`/`return` are approximate.
-- Classroom data is local; there is no server-side account system.
+- Cloud sync is polling-based (about 20 seconds), supports one classroom membership per user, and has no password-reset/account-deletion flow yet.
+- Student grades/progress are client-reported; do not use this build as a high-stakes assessment system without server-side grading.
+- The UI is English-only. The printed lesson layout is print-ready, but there is no LMS/Common Cartridge importer.
+- GitHub Pages hosts the static app only. Cloud requires a Node host with persistent disk; a custom domain and app-store wrappers require accounts/DNS and signing credentials that are not part of this repository.
 - The AI tutor is a teaching aid. Always run the code and the tests.
 
 ## Roadmap
 
-- Optional backend (auth, classes, sync, server-side compile sandbox)
-- Multi-stroke handwriting and symbol palette training
-- Flowchart-first authoring (draw → edit → generate code)
-- PDF/printable lesson export and LMS import
-- Per-student assignment feedback threads
+- Multi-stroke handwriting and cursive/symbol OCR
+- French/localised UI and full WCAG manual audit
+- Real-time WebSocket sync and server-side grading authority
+- Password reset, account deletion, multiple classes per user
+- LMS/Common Cartridge import and richer PDF worksheets
+- Capacitor/App Store and Play Store wrappers (requires signing accounts and native SDKs)
 
 ## Verification report
 
@@ -220,4 +276,5 @@ See [docs/VERIFICATION.md](docs/VERIFICATION.md) for the exact commands, test co
 ## License
 
 MIT © 2026 Lowe Tekam. See [LICENSE](LICENSE).
+
 

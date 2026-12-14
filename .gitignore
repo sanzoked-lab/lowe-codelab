@@ -17,3 +17,8 @@ _lowe_inspect
 _*.log
 docs/screens/debug-*
 
+server/data/
+server/data-*/
+*.db
+*.db-wal
+*.db-shm

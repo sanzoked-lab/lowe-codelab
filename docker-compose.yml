@@ -1,0 +1,24 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    ports:
+      - "4310:4310"
+    environment:
+      AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET to a long random value}
+      AI_BASE_URL: ${AI_BASE_URL:-http://host.docker.internal:11434/v1}
+      AI_MODEL: ${AI_MODEL:-qwen2.5:3b}
+      AI_API_KEY: ${AI_API_KEY:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      EXECUTOR: ${EXECUTOR:-local}
+      PYTHON_BIN: python3
+    volumes:
+      - lowe-data:/app/server/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+volumes:
+  lowe-data:
+

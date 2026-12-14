@@ -1,0 +1,13 @@
+node_modules
+.next
+out
+.git
+test-results
+playwright-report
+server/data
+server/test
+docs/screens
+*.log
+
+.env
+.env.local

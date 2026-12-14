@@ -116,7 +116,19 @@ export function getAppData(): AppData {
 /* ------------------------------------------------------------------ */
 
 export function currentStudent(data: AppData): Student {
-  return data.students.find((student) => student.id === data.currentStudentId) ?? data.students[0];
+  return (
+    data.students.find((student) => student.id === data.currentStudentId) ??
+    data.students[0] ?? {
+      id: '',
+      name: 'No learners yet',
+      email: '',
+      avatarColor: 'blue',
+      xp: 0,
+      streak: 0,
+      joinedAt: '',
+      lastActive: '',
+    }
+  );
 }
 
 export function getLessonProgress(
@@ -532,6 +544,26 @@ export const actions = {
     commit({ ...state, ai });
   },
 
+  /**
+   * Replace the whole local snapshot with a cloud classroom snapshot.
+   * Used only by the optional classroom-server sync layer.
+   */
+  replaceData(next: AppData): void {
+    if (
+      !next ||
+      typeof next !== 'object' ||
+      !Array.isArray(next.lessons) ||
+      !Array.isArray(next.assignments) ||
+      !Array.isArray(next.students) ||
+      !Array.isArray(next.progress)
+    ) {
+      return;
+    }
+    state = { ...next, version: 1 };
+    persist();
+    emit();
+  },
+
   resetDemo(): void {
     const fresh = structuredClone(SEED_DATA);
     state = fresh;
@@ -585,4 +617,6 @@ export const actions = {
 
 /** Browser storage key, exported for the pre-paint theme bootstrap. */
 export const THEME_STORAGE_KEY = STORAGE_KEY;
+
+
 

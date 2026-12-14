@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Menu, Search, Sun, Moon, Monitor, CircleHelp, ShieldCheck, Sparkles } from 'lucide-react';
 import { actions, hydrateStore, useAppData } from '@/lib/data/store';
+import { hydrateCloud, pullCloud, pushCloud, useCloud } from '@/lib/cloud/store';
 import { useRoute, navigate } from '@/lib/router';
 import { ToastProvider, useToast } from '@/components/ui/Toast';
 import { Modal } from '@/components/ui/Modal';
@@ -45,6 +46,7 @@ function Splash() {
 
 function AppInner() {
   const data = useAppData();
+  const cloud = useCloud();
   const route = useRoute();
   const toast = useToast();
   const [mounted, setMounted] = useState(false);
@@ -54,8 +56,25 @@ function AppInner() {
 
   useEffect(() => {
     hydrateStore();
+    hydrateCloud();
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    if (cloud.status !== 'connected') return;
+    const timer = setTimeout(() => {
+      void pushCloud();
+    }, 1400);
+    return () => clearTimeout(timer);
+  }, [data, cloud.status]);
+
+  useEffect(() => {
+    if (cloud.status !== 'connected') return;
+    const interval = window.setInterval(() => {
+      void pullCloud();
+    }, 20_000);
+    return () => window.clearInterval(interval);
+  }, [cloud.status]);
 
   useEffect(() => {
     if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) return;
@@ -134,6 +153,9 @@ function AppInner() {
 
   return (
     <div className="app">
+      <a className="skip-link" href="#main-content">
+        Skip to content
+      </a>
       {sidebarOpen ? (
         <div className="scrim" onClick={() => setSidebarOpen(false)} aria-hidden="true" />
       ) : null}
@@ -223,7 +245,7 @@ function AppInner() {
           </div>
         </header>
 
-        <main className="content">{screen}</main>
+        <main className="content" id="main-content" tabIndex={-1}>{screen}</main>
       </div>
 
       <BottomNav />

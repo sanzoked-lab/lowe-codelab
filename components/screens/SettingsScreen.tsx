@@ -2,8 +2,10 @@
 
 import { useRef, useState } from 'react';
 import {
+  BookOpen,
   Bot,
   Check,
+  Cloud,
   CircleHelp,
   Database,
   Download,
@@ -24,12 +26,15 @@ import {
 import { actions, currentStudent, useAppData } from '@/lib/data/store';
 import { saveAISettings, testRemote } from '@/lib/ai/remote';
 import { downloadFile } from '@/lib/utils';
+import { buildCurriculumPackage, parseCurriculumPackage } from '@/lib/curriculum/package';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
+import { CloudSettings } from '@/components/settings/CloudSettings';
 
-type Tab = 'appearance' | 'ai' | 'data' | 'about';
+type Tab = 'cloud' | 'appearance' | 'ai' | 'data' | 'about';
 
 const NAV: Array<{ id: Tab; label: string; icon: typeof Palette }> = [
+  { id: 'cloud', label: 'Cloud classroom', icon: Cloud },
   { id: 'appearance', label: 'Appearance', icon: Palette },
   { id: 'ai', label: 'AI model', icon: Bot },
   { id: 'data', label: 'Data & backup', icon: Database },
@@ -49,6 +54,7 @@ export function SettingsScreen() {
   const [testing, setTesting] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const curriculumRef = useRef<HTMLInputElement>(null);
 
   const saveRemote = () => {
     if (!baseUrl.trim() || !model.trim() || !apiKey.trim()) {
@@ -111,7 +117,9 @@ export function SettingsScreen() {
         </nav>
 
         <div>
-          {tab === 'appearance' ? (
+          {tab === 'cloud' ? (
+            <CloudSettings />
+          ) : tab === 'appearance' ? (
             <>
               <div className="setting-card">
                 <div className="setting-head">
@@ -402,12 +410,94 @@ export function SettingsScreen() {
                 </div>
               </div>
 
+              <div className="setting-card">
+                <div className="setting-head">
+                  <h4>Curriculum package</h4>
+                  <p>Move lessons and assignments between classes or schools without moving student data.</p>
+                </div>
+                <div className="setting-row">
+                  <div className="grow">
+                    <b>Export lessons &amp; assignments</b>
+                    <p>{data.lessons.length} lessons and {data.assignments.length} assignments, as a portable JSON package.</p>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => {
+                      downloadFile(
+                        `lowe-curriculum-${new Date().toISOString().slice(0, 10)}.json`,
+                        buildCurriculumPackage(data.lessons, data.assignments),
+                        'application/json',
+                      );
+                      toast({ title: 'Curriculum exported', tone: 'success' });
+                    }}
+                  >
+                    <BookOpen size={15} /> Export curriculum
+                  </button>
+                </div>
+                <div className="setting-row">
+                  <div className="grow">
+                    <b>Import a curriculum package</b>
+                    <p>Adds or updates lessons and assignments as unpublished drafts for review.</p>
+                  </div>
+                  <button type="button" className="btn" onClick={() => curriculumRef.current?.click()}>
+                    <Upload size={15} /> Import curriculum
+                  </button>
+                  <input
+                    ref={curriculumRef}
+                    type="file"
+                    accept="application/json,.json"
+                    className="sr-only"
+                    onChange={async (event) => {
+                      const file = event.target.files?.[0];
+                      if (!file) return;
+                      try {
+                        const parsed = parseCurriculumPackage(await file.text());
+                        if (!parsed.ok || !parsed.data) {
+                          toast({
+                            title: 'Curriculum was not imported',
+                            message: parsed.errors[0] ?? 'Invalid package.',
+                            tone: 'error',
+                          });
+                          return;
+                        }
+                        const lessonCount = parsed.data.lessons.length;
+                        const assignmentCount = parsed.data.assignments.length;
+                        const confirmed = window.confirm(
+                          `Import ${lessonCount} lesson(s) and ${assignmentCount} assignment(s) as drafts? Existing items with the same id will be replaced.`,
+                        );
+                        if (!confirmed) return;
+                        const now = new Date().toISOString();
+                        parsed.data.lessons.forEach((lesson) =>
+                          actions.saveLesson({ ...lesson, published: false, updatedAt: now }),
+                        );
+                        parsed.data.assignments.forEach((assignment) =>
+                          actions.saveAssignment({ ...assignment, published: false }),
+                        );
+                        toast({
+                          title: 'Curriculum imported',
+                          message: `${lessonCount} lessons and ${assignmentCount} assignments added as drafts.`,
+                          tone: 'success',
+                        });
+                      } catch (error) {
+                        toast({
+                          title: 'Could not import that package',
+                          message: error instanceof Error ? error.message : 'Invalid file.',
+                          tone: 'error',
+                        });
+                      } finally {
+                        event.target.value = '';
+                      }
+                    }}
+                  />
+                </div>
+              </div>
+
               <div className="notice">
                 <Database size={15} />
                 <span>
-                  This is an offline-first build. To use real accounts and cross-device sync you would add a
-                  backend; the data layer is isolated in <code>lib/data/store.ts</code> so it can be swapped
-                  for an API.
+                  Offline-first by default. For real accounts, a shared class, native execution and a managed
+                  AI tutor, connect a self-hosted classroom server in <b>Cloud classroom</b>.
                 </span>
               </div>
             </>
@@ -522,4 +612,7 @@ export function SettingsScreen() {
     </div>
   );
 }
+
+
+
 

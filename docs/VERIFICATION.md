@@ -1,4 +1,4 @@
-# Verification report — Lowe CodeLab 1.1.0
+# Verification report — Lowe CodeLab 1.2.0
 
 Date: 2026-12-14
 
@@ -14,62 +14,71 @@ This is the evidence behind the release: what was executed, on what stack, and w
 | React | 19.2.0 |
 | TypeScript | 5.7 |
 | Vitest | 2.1.9 |
-| Playwright | 1.49+ using Microsoft Edge 159 |
+| Playwright | 1.49+ |
+| Browsers | Microsoft Edge 162, Firefox 162, WebKit 27.2 |
 | GCC / G++ | 16.2.0 (MinGW-W64 UCRT) |
 | Python | 3.13.12 |
+| Local model | Ollama + qwen2.5:0.5b / qwen2.5:3b |
 
 ## Commands and results
 
 | Check | Command | Result |
 | --- | --- | --- |
 | Strict types | `npm run typecheck` | 0 errors |
-| Unit / engine suite | `npm test` | **266 tests passed**, 21 files, 0 failed |
+| Unit / engine suite | `npm test` | **279 tests passed**, 23 files, 0 failed |
+| Backend API suite | `npm run test:server` | **10 tests passed**, 0 failed |
 | Production static export | `npm run build` | Success, 4 static routes |
-| GitHub Pages base path | `GITHUB_PAGES=true npm run build` + server | Success; assets resolve under `/lowe-codelab/` |
-| Browser suite — desktop + mobile | `npx playwright test` | **14 UI tests passed**, 0 failed (2 production-only checks skipped) |
-| Static-export browser test | `PLAYWRIGHT_BASE_URL=… npx playwright test e2e/static.spec.ts` | Passed (boot, run code, manifest + icon 200) |
-| Offline PWA test | `PLAYWRIGHT_BASE_URL=… npx playwright test e2e/offline.spec.ts` | Passed (service worker, online reload, then real offline reload) |
+| GitHub Pages base path | `GITHUB_PAGES=true npm run build` + static server | Success; assets resolve under `/lowe-codelab/` |
+| Browser suite — desktop, mobile, Firefox, WebKit | `npx playwright test` with `CLOUD_E2E_URL` | **23 passed**, 2 production-only checks skipped |
+| Cloud end-to-end | `npx playwright test e2e/cloud.spec.ts` | Teacher + student accounts, join code, shared lessons, native Python execution |
+| Accessibility | `npx playwright test e2e/a11y.spec.ts` | 5 pages, axe WCAG 2 A/AA: **0 serious/critical violations** |
+| Real classroom AI | server `/api/ai/chat` against Ollama | Response `CLASSROOM OK` in 2.55s |
+| Static-export browser test | `PLAYWRIGHT_BASE_URL=… npx playwright test e2e/static.spec.ts` | Passed |
+| Offline PWA test | `PLAYWRIGHT_BASE_URL=… npx playwright test e2e/offline.spec.ts` | Passed (real offline reload) |
 | Production dependency audit | `npm audit --omit=dev` | **0 vulnerabilities** |
 
 ### What the unit suite covers
 
-- Pseudocode, Python, C and C++ parsers, including malformed input and error recovery
+- Pseudocode, Python, C and C++ parsers, malformed input and error recovery
 - Every source→target conversion of the four built-in samples (4 × 4 matrix)
 - Round-trips through the interpreter (same observable output)
-- Real compilation: generated C (`gcc -std=c11`), C++ (`g++ -std=c++17`) and Python execution via stdin
+- Real compilation: generated C (`gcc -std=c11`), C++ (`g++ -std=c++17`) and Python via stdin
 - Interpreter semantics: functions, recursion, arrays, loops, break/continue, input errors, step budget
 - Assignment grading, hidden tests and variable assertions
-- Flowchart layout: decisions, joins, loop back-edges, valid edge endpoints
-- Shape recognition: line, arrow, rectangle, ellipse, diamond, triangle, freeform
-- Handwriting ($1 recognizer): O/0, V, L, S, custom templates, confidence monotonicity
-- AI engine: explanations, complexity, reviews, tutor hints, prompt→pseudocode, lesson outlines, remote client
-- Every lesson code/flowchart example parses, executes with advertised output, and converts/compiles for C, C++ and Python
-- Store progression: quiz completion bonus, lesson-edit recalculation, no duplicate XP, API-key redaction
-- Formula Studio: formula + increment compilation, repeat/while modes, compound assignments, formatted output, variable-collision avoidance, live execution details and conversion/execution in all four targets
+- Flowchart layout and flowchart-builder → pseudocode generation, including nested decisions and loops
+- Shape recognition and `$1` handwriting, custom templates, confidence monotonicity
+- AI engine, remote client, formula generation, curriculum packages
+- Every lesson code/flowchart example parses, executes with advertised output, and converts/compiles
+- Store progression: completion bonus, lesson-edit recalculation, no duplicate XP, API-key redaction
 
 ### What the browser suite covers
 
 1. Dashboard loads, dark↔light theme toggles, teacher↔student switch, no page errors
 2. Command palette (Ctrl+K) searches lessons and navigates
 3. Code Lab: edit pseudocode, run with stdin, output `11`, trace variables, convert to Python, render flowchart, ask the tutor for a hint
-4. SmartBoard: draw a rectangle and snap it (98% confidence), clear, handwrite an `L` and insert it into the editor
-5. Lesson player: mark a text block complete, answer a quiz correctly, see saved progress
-6. Assignment: solve "Sum of Two Numbers", run auto-grading, submit, see "Passed with 100%"
+4. SmartBoard: draw a rectangle and snap it, clear, handwrite an `L` and insert it
+5. Lesson player: complete a block, answer a quiz correctly, see saved progress
+6. Assignment: solve, auto-grade, submit, see "Passed with 100%"
 7. Teacher: create + publish a lesson and see it as a student
 8. Teacher: create + publish an assignment and see it as a student
 9. Teacher: add a student to the roster and verify the count
 10. Settings: light theme + reduced motion toggle
-11. Mobile (Pixel 7): dashboard and Code Lab usable with no horizontal overflow
-12. Mobile: drawer navigation reaches the lesson library
-13. Formula Studio: write a formula + increment, see generated code and live details, open it in the Code Lab, and visualise the execution
-14. Mobile Formula Studio: live generation and details with no horizontal overflow
+11. Formula Studio: formula + increment, live code, details, handoff, visualisation
+12. Cloud: register a teacher, create a class, capture the join code; register a student with it; student sees shared lessons; teacher runs Python natively on the server
+13. Flowchart builder: edit a decision, see generated code and diagram, open it in the Code Lab
+14. Mobile: dashboard and Code Lab without horizontal overflow
+15. Mobile: drawer navigation reaches the lesson library
+16. Mobile: Formula Studio without horizontal overflow
+17. Firefox: core learning flow
+18. WebKit: core learning flow
+19–23. axe WCAG 2 A/AA scans on dashboard, Code Lab, Formula Studio, lesson library and settings
 
 Production-only checks:
 
-15. Static export boots under the GitHub Pages /lowe-codelab/ base path and runs code
-16. After one online visit, the app reloads with the browser set offline
+- Static export boots under the GitHub Pages `/lowe-codelab/` base path and runs code
+- After one online visit, the app reloads with the browser set offline
 
-Screenshots from these runs are in [`docs/screens/`](screens/).
+Screenshots are in [`docs/screens/`](screens/).
 
 ## Feature evidence map
 
@@ -77,34 +86,41 @@ Screenshots from these runs are in [`docs/screens/`](screens/).
 | --- | --- |
 | Conversion engine | 16 conversions tested per run + compile/run with real toolchains |
 | Logic visualizer | Interpreter trace snapshots unit-tested; browser test steps through variables |
-| Flowcharts | Layout unit tests + browser SVG render |
+| Flowcharts | Layout unit tests + visual builder round-trip + browser SVG render |
+| Flowchart → code | Builder unit tests (nested decisions, loops, execution) + browser handoff |
 | SmartBoard shapes | 15 unit tests + browser rectangle snap |
 | Handwriting | 10 unit tests + browser `L` recognition and insert |
-| Lessons / quizzes / challenges | Seed content + browser lesson flow + completion unit tests + all examples compiled |
-| Assignments / auto-grading | Grade unit tests + browser submission at 100% |
-| Classroom | Roster/analytics selectors + browser add-student flow |
-| AI tutor | 55 AI unit tests + browser hint and prompt-to-program flow |
 | Formula Studio | 10 formula-engine tests + browser live-generation/handoff flow |
-| Offline / PWA | Service worker + real offline reload in Playwright |
+| Lessons / quizzes / challenges | Seed content + browser flow + completion unit tests + examples compiled |
+| Assignments / grading | Grade unit tests + browser submission at 100% |
+| Accounts / classes / join codes | 10 backend tests + browser teacher/student registration |
+| Shared sync / permissions | Backend merge tests + browser shared lesson visibility |
+| Native execution | Python and C backend tests + browser server execution |
+| Classroom AI | Mock-provider backend test + real Ollama request + browser path |
+| Curriculum packages | 5 unit tests + export/import UI |
+| Print / PDF | Print stylesheet + lesson Print button |
+| Accessibility | 5 axe scans + focus-trapped dialogs + skip link |
+| Cross-browser | Firefox and WebKit Playwright projects |
+| Cloud security | AI key stripped client/server; scrypt; bearer tokens; rate limits |
+| Offline / PWA | Service worker + real offline reload |
 | Themes / responsiveness | Browser light/dark + mobile overflow checks |
-| Security | 0 production audit vulnerabilities; no `eval`/`new Function` in runtime |
+| Dependency audit | 0 production vulnerabilities |
 
 ## Deliberate limitations
 
-- Browser execution is a safe AST interpreter, not native execution of arbitrary code. Compilation is verified in tests/CI.
-- Supported language subset is classroom-focused; pointers, structs, classes and imports produce diagnostics.
-- Handwriting is single-stroke and uppercase; it is not a full OCR engine.
-- Flowchart → code import is not supported; flowcharts are generated from code.
-- Data is browser-local (no server auth/sync). The data layer is isolated for a future backend.
-- Remote AI is opt-in and depends on a user-supplied OpenAI-compatible endpoint/CORS.
+- The browser still runs the safe AST interpreter; native execution requires the optional cloud server.
+- The bundled `local` executor is process isolation, not a hostile-code sandbox. Production use needs Docker or an isolated host.
+- Handwriting is single-stroke, uppercase and not a full OCR/cursive engine.
+- The UI is English-only; the axe scan is automated, not a full manual WCAG audit.
+- Cloud is self-hosted. GitHub Pages hosts only the static app. A public Node host, HTTPS, custom domain DNS and app-store signing accounts are external resources.
+- Student progress/grades are client-reported; this is not a high-stakes assessment system.
+- One classroom membership per user; sync polls every ~20 seconds.
+- Flowcharts of `break`/`continue`/`return` are approximate.
 
 ## Deployment
 
 - Repository: <https://github.com/sanzoked-lab/lowe-codelab>
-- Live site: <https://sanzoked-lab.github.io/lowe-codelab/>
-- Workflow: `.github/workflows/deploy.yml` (typecheck → tests → static export with `/lowe-codelab` base path → GitHub Pages)
-- CI: `.github/workflows/ci.yml` (typecheck, 266 unit tests, build, Playwright with Chromium)
-
-
-
-
+- Live static app: <https://sanzoked-lab.github.io/lowe-codelab/>
+- Frontend workflow: `.github/workflows/deploy.yml` (typecheck → tests → static export with `/lowe-codelab` → Pages)
+- CI: `.github/workflows/ci.yml` (client verify, Node 24 backend tests, Chromium/Firefox/WebKit browser tests)
+- Cloud: `npm run server` or `docker compose up --build -d`; see [server/README.md](../server/README.md)

@@ -6,6 +6,7 @@ import type { Flowchart, FlowNode } from '@/lib/flowchart/types';
 
 interface FlowchartViewProps {
   chart: Flowchart;
+  autoFit?: boolean;
   highlightLine?: number | null;
   onSelectLine?: (line: number) => void;
   height?: number;
@@ -73,8 +74,10 @@ function NodeShape({ node, active }: { node: FlowNode; active: boolean }) {
   );
 }
 
-export function FlowchartView({ chart, highlightLine, onSelectLine, height }: FlowchartViewProps) {
-  const [zoom, setZoom] = useState(1);
+export function FlowchartView({ chart, highlightLine, onSelectLine, height, autoFit = false }: FlowchartViewProps) {
+  const [zoom, setZoom] = useState(() =>
+    autoFit && height ? Math.min(1, Math.max(0.5, (height - 30) / Math.max(chart.height, 220))) : 1,
+  );
 
   const edges = useMemo(
     () =>
@@ -212,3 +215,4 @@ export function FlowchartView({ chart, highlightLine, onSelectLine, height }: Fl
     </div>
   );
 }
+

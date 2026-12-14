@@ -33,6 +33,19 @@ jobs:
           path: out
           retention-days: 7
 
+  server:
+    name: Cloud server API
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Backend API tests
+        run: npm run test:server
+
   e2e:
     name: Browser tests (Playwright)
     runs-on: ubuntu-latest
@@ -43,8 +56,8 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+      - name: Install Chromium, Firefox and WebKit
+        run: npx playwright install --with-deps chromium firefox webkit
       - name: Run browser tests
         run: npm run test:e2e
       - name: Upload failure artifacts
@@ -54,3 +67,4 @@ jobs:
           name: playwright-report
           path: playwright-report
           retention-days: 7
+

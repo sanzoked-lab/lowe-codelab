@@ -14,6 +14,7 @@ import {
   Lightbulb,
   Pencil,
   Play,
+  Printer,
   RotateCcw,
   Sparkles,
   Trash2,
@@ -188,14 +189,32 @@ export function LessonScreen({ lessonId }: { lessonId: string }) {
             >
               <Copy size={14} /> Duplicate
             </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => window.print()}
+              title="Print or save this lesson as a PDF"
+            >
+              <Printer size={14} /> Print
+            </button>
             <button type="button" className="btn btn-danger btn-sm" onClick={() => setDeleteOpen(true)}>
               <Trash2 size={14} />
             </button>
           </div>
         ) : (
-          <span className="badge success">
-            <Zap size={12} /> {progress?.percent ?? 0}% complete
-          </span>
+          <div className="row">
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => window.print()}
+              title="Print or save this lesson as a PDF"
+            >
+              <Printer size={14} /> Print
+            </button>
+            <span className="badge success">
+              <Zap size={12} /> {progress?.percent ?? 0}% complete
+            </span>
+          </div>
         )}
       </div>
 

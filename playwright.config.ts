@@ -22,8 +22,18 @@ export default defineConfig({
   projects: [
     {
       name: 'desktop',
-      testIgnore: /mobile\.spec\.ts/,
+      testIgnore: [/mobile\.spec\.ts/, /crossbrowser\.spec\.ts/],
       use: { ...devices['Desktop Chrome'], channel },
+    },
+    {
+      name: 'firefox',
+      testMatch: /crossbrowser\.spec\.ts/,
+      use: { ...devices['Desktop Firefox'] },
+    },
+    {
+      name: 'webkit',
+      testMatch: /crossbrowser\.spec\.ts/,
+      use: { ...devices['Desktop Safari'] },
     },
     {
       name: 'mobile',

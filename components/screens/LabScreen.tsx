@@ -34,6 +34,8 @@ import { Tutor } from '@/components/lab/Tutor';
 import { FlowchartView } from '@/components/FlowchartView';
 import { SmartBoard } from '@/components/SmartBoard';
 import { FormulaStudio } from '@/components/formula/FormulaStudio';
+import { FlowchartBuilder } from '@/components/flowchart/FlowchartBuilder';
+import { NativeRunner } from '@/components/lab/NativeRunner';
 
 type SideTab = 'convert' | 'trace' | 'flow' | 'tutor';
 
@@ -66,6 +68,7 @@ export function LabScreen({ initialTab }: LabScreenProps) {
   );
   const [result, setResult] = useState<RunResult | null>(null);
   const [running, setRunning] = useState(false);
+  const [flowchartOpen, setFlowchartOpen] = useState(false);
   const [diagnostics, setDiagnostics] = useState<DiagnosticType[]>([]);
 
   const latest = useRef({ code, language, inputs });
@@ -178,7 +181,7 @@ export function LabScreen({ initialTab }: LabScreenProps) {
     setStudioMode('code');
   };
 
-  const useFormulaProgram = (nextCode: string, visualise: boolean) => {
+  const useGeneratedProgram = (nextCode: string, visualise: boolean) => {
     setCode(nextCode);
     setLanguage('pseudocode');
     actions.updateWorkspace({ language: 'pseudocode' });
@@ -189,7 +192,7 @@ export function LabScreen({ initialTab }: LabScreenProps) {
       run(true, nextCode, 'pseudocode');
     } else {
       toast({
-        title: 'Formula loaded into the Code Lab',
+        title: 'Program loaded into the Code Lab',
         message: 'Run it, convert it or step through the trace.',
         tone: 'success',
       });
@@ -248,7 +251,7 @@ export function LabScreen({ initialTab }: LabScreenProps) {
       {mode === 'board' ? (
         <SmartBoard onInsert={insertFromBoard} />
       ) : mode === 'formula' ? (
-        <FormulaStudio onUseProgram={useFormulaProgram} />
+        <FormulaStudio onUseProgram={useGeneratedProgram} />
       ) : (
         <div className="lab-grid">
           <div className="lab-main">
@@ -316,6 +319,7 @@ export function LabScreen({ initialTab }: LabScreenProps) {
                 <button type="button" className="btn" data-testid="visualise-program" onClick={() => run(true)} disabled={running}>
                   <Gauge size={15} /> Visualise
                 </button>
+                <NativeRunner code={code} language={language} stdin={inputs} />
                 <span className="tiny">
                   {code.split('\n').length} lines · {language}
                 </span>
@@ -346,7 +350,7 @@ export function LabScreen({ initialTab }: LabScreenProps) {
                     : 'not run yet'}
                 </span>
               </div>
-              <pre className="output-console">
+              <pre className="output-console" tabIndex={0} aria-label="Program output">
                 {!result ? (
                   <span className="out-muted">Press Run to execute the program. Output appears here, line by line.</span>
                 ) : (
@@ -433,6 +437,14 @@ export function LabScreen({ initialTab }: LabScreenProps) {
                       <Workflow size={11} /> Live from code
                     </span>
                     <span className="tiny">{chart.nodes.length} nodes</span>
+                    <button
+                      type="button"
+                      className="btn btn-soft btn-sm"
+                      style={{ marginLeft: 'auto' }}
+                      onClick={() => setFlowchartOpen(true)}
+                    >
+                      <Workflow size={13} /> Build a flowchart
+                    </button>
                   </div>
                   <FlowchartView chart={chart} height={470} />
                   {flowErrors.length > 0 ? (
@@ -466,6 +478,12 @@ export function LabScreen({ initialTab }: LabScreenProps) {
           </div>
         </div>
       )}
+
+      <FlowchartBuilder
+        open={flowchartOpen}
+        onClose={() => setFlowchartOpen(false)}
+        onUseProgram={useGeneratedProgram}
+      />
     </div>
   );
 }

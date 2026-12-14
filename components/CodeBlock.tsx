@@ -45,7 +45,12 @@ export function CodeBlock({
         <div className="spacer" />
         {actions}
       </div>
-      <pre className="code-pre" style={maxHeight ? { maxHeight, overflow: 'auto' } : undefined}>
+      <pre
+        className="code-pre"
+        tabIndex={0}
+        aria-label={`${LANGUAGE_LABEL[language]} code`}
+        style={maxHeight ? { maxHeight, overflow: 'auto' } : undefined}
+      >
         <code>
           {lines.map((line, index) => {
             const highlighted = highlightLineNumber === index + 1;

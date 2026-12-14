@@ -6,6 +6,8 @@ import type { Language } from '@/lib/lang/ast';
 import type { GeneratedProgram, TutorReply } from '@/lib/ai/types';
 import { explainProgram, generateProgram, reviewProgram, tutorReply } from '@/lib/ai/engine';
 import { askRemote } from '@/lib/ai/remote';
+import { chatOnServer } from '@/lib/cloud/client';
+import { useCloud } from '@/lib/cloud/store';
 import { useAppData } from '@/lib/data/store';
 import { useToast } from '@/components/ui/Toast';
 
@@ -22,7 +24,7 @@ interface Message {
   id: number;
   role: 'user' | 'bot';
   text: string;
-  source?: 'local' | 'remote';
+  source?: 'local' | 'remote' | 'cloud';
   followUps?: string[];
 }
 
@@ -35,8 +37,11 @@ const PRESETS = [
 
 export function Tutor({ code, language, selectedLine, output, error, onUseCode }: TutorProps) {
   const data = useAppData();
+  const cloud = useCloud();
   const toast = useToast();
   const remote = data.ai.remote;
+  const cloudSession = cloud.status === 'connected' ? cloud.session : null;
+  const classroomAI = Boolean(cloudSession && cloud.useServerAI);
   const [messages, setMessages] = useState<Message[]>([
     {
       id: 1,
@@ -93,6 +98,41 @@ export function Tutor({ code, language, selectedLine, output, error, onUseCode }
     const errorLine = error ? `The last run failed with: ${error}` : '';
     const outputLine = output && output.length > 0 ? `Output so far: ${output.join(' | ')}` : '';
 
+    if (cloudSession && cloud.useServerAI) {
+      try {
+        const answer = await chatOnServer(cloudSession, [
+          {
+            role: 'system',
+            content:
+              'You are Lowe CodeLab Tutor, a patient secondary-school programming teacher. Be concise (under 180 words), use plain language, never do the whole homework for the learner, and ask one guiding question. The learner is working in ' +
+              language +
+              '.',
+          },
+          {
+            role: 'user',
+            content: `Question: ${text}\n${contextLine}\n${errorLine}\n${outputLine}\n\nCode:\n\`\`\`\n${code}\n\`\`\``,
+          },
+        ]);
+        push({
+          role: 'bot',
+          text: answer.content,
+          source: 'cloud',
+          followUps: ['Explain this line', 'What should I try next?'],
+        });
+      } catch (cloudError) {
+        const fallback = localReply(text);
+        push({
+          role: 'bot',
+          text: `${fallback.text}\n\n(The classroom AI was unavailable — ${cloudError instanceof Error ? cloudError.message : 'connection failed'}. This answer came from the on-device tutor.)`,
+          source: 'local',
+          followUps: fallback.followUps,
+        });
+        toast({ title: 'Classroom AI unavailable', message: 'Answered with the on-device tutor.', tone: 'info' });
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     if (remote) {
       try {
         const answer = await askRemote(
@@ -172,9 +212,17 @@ export function Tutor({ code, language, selectedLine, output, error, onUseCode }
         </div>
         <div className="grow">
           <b>AI tutor</b>
-          <span>{remote ? `Remote · ${remote.model}` : 'On-device · works offline'}</span>
+          <span>
+            {classroomAI
+              ? 'Classroom AI · server-managed'
+              : remote
+                ? `Remote · ${remote.model}`
+                : 'On-device · works offline'}
+          </span>
         </div>
-        <span className={`badge ${remote ? 'cyan' : 'violet'}`}>{remote ? 'MODEL' : 'LOCAL'}</span>
+        <span className={`badge ${classroomAI || remote ? 'cyan' : 'violet'}`}>
+          {classroomAI ? 'SERVER' : remote ? 'MODEL' : 'LOCAL'}
+        </span>
       </div>
 
       <div className="ai-messages">
@@ -182,7 +230,13 @@ export function Tutor({ code, language, selectedLine, output, error, onUseCode }
           <div key={message.id} className={`ai-msg ${message.role}`}>
             {message.text}
             {message.role === 'bot' && message.source ? (
-              <span className="meta">{message.source === 'remote' ? 'Remote model' : 'On-device tutor'}</span>
+              <span className="meta">
+                {message.source === 'cloud'
+                  ? 'Classroom AI'
+                  : message.source === 'remote'
+                    ? 'Remote model'
+                    : 'On-device tutor'}
+              </span>
             ) : null}
           </div>
         ))}
@@ -320,5 +374,7 @@ export function Tutor({ code, language, selectedLine, output, error, onUseCode }
     </div>
   );
 }
+
+
 
 
