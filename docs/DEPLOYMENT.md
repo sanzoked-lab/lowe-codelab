@@ -10,7 +10,7 @@ GitHub Actions publishes `ghcr.io/sanzoked-lab/lowe-codelab` (linux/amd64 + linu
 docker pull ghcr.io/sanzoked-lab/lowe-codelab:latest
 ```
 
-If the package is private, authenticate first:
+GitHub creates the package **private** by default. Set it to **Public** under the package settings for anonymous pulls, or authenticate first:
 
 ```bash
 echo "$GHCR_TOKEN" | docker login ghcr.io -u sanzoked-lab --password-stdin
@@ -138,3 +138,4 @@ Test a restore before a pilot.
 - Rate limits are in-memory; restarting clears them.
 - The `local` executor is process isolation, not a hostile-code sandbox. For untrusted code, use `EXECUTOR=docker` on a host with Docker and restricted images.
 - `AUTH_SECRET` rotation invalidates every session; communicate before doing it.
+
