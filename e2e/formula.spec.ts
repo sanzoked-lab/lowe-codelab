@@ -1,7 +1,10 @@
 import { test, expect } from '@playwright/test';
 
+const BASE = (process.env.PLAYWRIGHT_BASE_URL ?? '').replace(/\/?$/, '/');
+const FORMULA_URL = BASE ? `${BASE}#/lab?tab=formula` : '/#/lab?tab=formula';
+
 test('teacher writes a formula and increment, and gets code with details', async ({ page }) => {
-  await page.goto('/#/lab?tab=formula');
+  await page.goto(FORMULA_URL);
   await expect(page.getByRole('heading', { name: 'Formula studio' })).toBeVisible();
 
   // The default example auto-generates immediately.
@@ -25,7 +28,9 @@ test('teacher writes a formula and increment, and gets code with details', async
   await expect(result.locator('.formula-vars')).toContainText('40');
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await page.waitForTimeout(250);
-  await page.screenshot({ path: 'docs/screens/formula-studio.png', fullPage: true });
+  if (!process.env.PLAYWRIGHT_BASE_URL) {
+    await page.screenshot({ path: 'docs/screens/formula-studio.png', fullPage: true });
+  }
 
   // Hand the generated program to the Code Lab.
   await page.getByRole('button', { name: 'Open in Code Lab' }).click();
@@ -42,6 +47,7 @@ test('teacher writes a formula and increment, and gets code with details', async
   await expect(page.locator('.output-console')).toContainText('15');
   await expect(page.locator('.viz-foot')).toContainText('19 steps');
 });
+
 
 
 
