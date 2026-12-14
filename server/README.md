@@ -1,6 +1,6 @@
 # Lowe CodeLab Cloud Classroom
 
-Optional self-hosted backend that adds real accounts, classes, join codes, shared workspace sync, sandboxed native execution, and a managed AI tutor to the static frontend.
+Optional self-hosted backend that adds real accounts, multiple classes, join codes, real-time shared workspace sync, sandboxed native execution, account security, an audit log, and a managed AI tutor to the static frontend.
 
 The static app remains fully usable offline. Cloud is opt-in from **Settings → Cloud classroom**.
 
@@ -57,17 +57,23 @@ In the app: **Settings → Cloud classroom**, leave the server URL blank if the 
 All protected routes use `Authorization: Bearer <token>`.
 
 ```
-POST /api/auth/register   {email,password,name,role,className?|joinCode?}
-POST /api/auth/login      {email,password}
-GET  /api/me
-GET  /api/classes
-POST /api/classes/join    {joinCode}
-GET  /api/classes/:id/members          teacher only
-GET  /api/classes/:id/workspace        member
-PUT  /api/classes/:id/workspace        {data,version}
-POST /api/execute                      {language:'python'|'c'|'cpp',code,stdin?}
-POST /api/ai/chat                      {messages:[{role,content}]}
-GET  /api/health
+POST   /api/auth/register        {email,password,name,role,className?|joinCode?}
+POST   /api/auth/login           {email,password}
+PUT    /api/auth/password        {currentPassword,newPassword}
+POST   /api/auth/logout-all      {password}
+DELETE /api/auth/account         {password}
+GET    /api/me
+GET    /api/classes
+POST   /api/classes              {name}            teacher only
+POST   /api/classes/join         {joinCode}
+GET    /api/classes/:id/members  teacher only
+GET    /api/classes/:id/audit    teacher only (last 100 events)
+GET    /api/classes/:id/events   Server-Sent Events for live updates
+GET    /api/classes/:id/workspace
+PUT    /api/classes/:id/workspace {data,version}
+POST   /api/execute              {language:'python'|'c'|'cpp',code,stdin?}
+POST   /api/ai/chat              {messages:[{role,content}]}
+GET    /api/health
 ```
 
 Student workspace writes are merged server-side: a learner can update only their own progress, submissions, activity, and student card. Lessons, assignments, the classroom and other students are preserved. Teacher writes replace the whole class snapshot with optimistic version checks (`409 version_conflict`).
@@ -102,8 +108,11 @@ The database is `DATA_DIR/lowe.db` (plus WAL files). Stop the server or use SQLi
 
 ## Limitations
 
-- One classroom membership per user in the UI (the API stores classes; the login response selects the first).
-- Sync is polling-based (about 20 seconds), not WebSocket real-time.
 - A full browser sign-in token is stored locally; use a trusted device and HTTPS.
-- The GitHub Pages deployment does not include this server. Cloud requires hosting the Node process somewhere with persistent disk.
+- Password reset is self-service (current password required) or account deletion; there is no email-based “forgot password” flow until SMTP is configured.
+- Grades/progress are reported by the browser. Native execution is bounded but not a full exam-grade assessment authority.
+- The bundled `local` executor is not a hostile-code sandbox; use Docker/isolated hosts for untrusted code.
+- The GitHub Pages deployment does not include this server. Cloud requires hosting the Node process somewhere with persistent disk; a public host, custom domain and app-store accounts are external resources.
+
+
 

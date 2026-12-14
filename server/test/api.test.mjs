@@ -129,6 +129,27 @@ test('duplicate emails and wrong passwords are rejected', async () => {
   assert.equal(wrong.status, 401);
 });
 
+test('teachers can create and list multiple classes', async () => {
+  const login = await api('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'teacher@example.com', password: 'correct horse battery' },
+  });
+  const token = login.payload.token;
+  const created = await api('/api/classes', {
+    method: 'POST',
+    token,
+    body: { name: 'Algorithms · Grade 11' },
+  });
+  assert.equal(created.status, 201);
+  assert.equal(created.payload.class.name, 'Algorithms · Grade 11');
+  assert.match(created.payload.class.joinCode, /^[A-Z2-9]{6}$/);
+
+  const list = await api('/api/classes', { token });
+  assert.equal(list.status, 200);
+  assert.ok(list.payload.classes.length >= 2);
+  assert.ok(list.payload.classes.some((entry) => entry.name === 'Algorithms · Grade 11'));
+});
+
 test('protected routes require a valid token', async () => {
   const missing = await api('/api/me');
   assert.equal(missing.status, 401);
@@ -251,6 +272,123 @@ test('students join by code, workspace merges progress and cannot overwrite less
   assert.equal(forbidden.status, 403);
 });
 
+test('streams workspace changes to connected class members', async () => {
+  const login = await api('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'teacher@example.com', password: 'correct horse battery' },
+  });
+  const token = login.payload.token;
+  const classId = login.payload.class.id;
+  const current = await api(`/api/classes/${classId}/workspace`, { token });
+  assert.equal(current.status, 200);
+
+  const controller = new AbortController();
+  const stream = await fetch(`${base}/api/classes/${classId}/events`, {
+    headers: { Authorization: `Bearer ${token}` },
+    signal: controller.signal,
+  });
+  assert.equal(stream.status, 200);
+  assert.match(stream.headers.get('content-type') ?? '', /text\/event-stream/);
+  const reader = stream.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  const readUntil = async (needle, timeoutMs = 5000) => {
+    const deadline = Date.now() + timeoutMs;
+    while (!buffer.includes(needle)) {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) throw new Error(`Timed out waiting for ${needle}. Received: ${buffer}`);
+      const read = await Promise.race([
+        reader.read(),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('SSE read timeout')), remaining)),
+      ]);
+      if (read.done) break;
+      buffer += decoder.decode(read.value, { stream: true });
+    }
+    return buffer;
+  };
+  await readUntil('event: ready');
+
+  const saved = await api(`/api/classes/${classId}/workspace`, {
+    method: 'PUT',
+    token,
+    body: { data: current.payload.data, version: current.payload.version },
+  });
+  assert.equal(saved.status, 200);
+
+  const received = await readUntil('event: workspace');
+  assert.match(received, new RegExp(`"version":${saved.payload.version}`));
+  controller.abort();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+});
+
+test('password changes revoke old tokens and account deletion removes access', async () => {
+  const registered = await api('/api/auth/register', {
+    method: 'POST',
+    body: {
+      email: 'security@example.com',
+      password: 'original security password',
+      name: 'Security Teacher',
+      role: 'teacher',
+    },
+  });
+  assert.equal(registered.status, 201);
+  const oldToken = registered.payload.token;
+
+  const wrong = await api('/api/auth/password', {
+    method: 'PUT',
+    token: oldToken,
+    body: { currentPassword: 'wrong password', newPassword: 'new security password' },
+  });
+  assert.equal(wrong.status, 401);
+
+  const changed = await api('/api/auth/password', {
+    method: 'PUT',
+    token: oldToken,
+    body: { currentPassword: 'original security password', newPassword: 'new security password' },
+  });
+  assert.equal(changed.status, 200);
+  const newToken = changed.payload.token;
+  assert.ok(newToken);
+
+  const revoked = await api('/api/me', { token: oldToken });
+  assert.equal(revoked.status, 401);
+  const active = await api('/api/me', { token: newToken });
+  assert.equal(active.status, 200);
+
+  const badLogout = await api('/api/auth/logout-all', {
+    method: 'POST',
+    token: newToken,
+    body: { password: 'wrong password' },
+  });
+  assert.equal(badLogout.status, 401);
+  const logout = await api('/api/auth/logout-all', {
+    method: 'POST',
+    token: newToken,
+    body: { password: 'new security password' },
+  });
+  assert.equal(logout.status, 200);
+  const signedOut = await api('/api/me', { token: newToken });
+  assert.equal(signedOut.status, 401);
+
+  const login = await api('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'security@example.com', password: 'new security password' },
+  });
+  assert.equal(login.status, 200);
+
+  const deleted = await api('/api/auth/account', {
+    method: 'DELETE',
+    token: login.payload.token,
+    body: { password: 'new security password' },
+  });
+  assert.equal(deleted.status, 200);
+  const missing = await api('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'security@example.com', password: 'new security password' },
+  });
+  assert.equal(missing.status, 401);
+});
+
 test('proxy AI chat through the configured provider', async () => {
   const login = await api('/api/auth/login', {
     method: 'POST',
@@ -342,5 +480,9 @@ test('serves static files with SPA fallback and handles CORS', async () => {
   assert.equal(options.status, 204);
   assert.equal(options.headers.get('access-control-allow-origin'), '*');
 });
+
+
+
+
 
 

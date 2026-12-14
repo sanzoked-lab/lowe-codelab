@@ -5,10 +5,18 @@ import type { AppData } from '@/lib/data/types';
 import { actions, getAppData } from '@/lib/data/store';
 import {
   CloudError,
+  changeCloudPassword,
+  createCloudClass as createClassRequest,
+  deleteCloudAccount,
   fetchWorkspace,
+  joinCloudClass as joinClassRequest,
+  listCloudClasses,
   loginCloud,
+  logoutAllCloudSessions,
+  openWorkspaceStream,
   putWorkspace,
   registerCloud,
+  type CloudClass,
   type CloudSession,
 } from '@/lib/cloud/client';
 
@@ -24,6 +32,7 @@ export interface CloudState {
   lastSyncedAt: string | null;
   error: string | null;
   useServerAI: boolean;
+  classes: CloudClass[];
   syncing: boolean;
 }
 
@@ -35,12 +44,14 @@ const initial: CloudState = {
   lastSyncedAt: null,
   error: null,
   useServerAI: true,
+  classes: [],
   syncing: false,
 };
 
 let state: CloudState = initial;
 const listeners = new Set<() => void>();
 let hydrated = false;
+let stopStream: (() => void) | null = null;
 
 function emit(): void {
   listeners.forEach((listener) => listener());
@@ -116,10 +127,29 @@ function prepareFreshClass(data: AppData, session: CloudSession): AppData {
   return next;
 }
 
+function startLiveStream(session: CloudSession): void {
+  stopStream?.();
+  stopStream = openWorkspaceStream(session, {
+    onWorkspace: (version) => {
+      if (version > state.version) void pullCloud();
+    },
+    onRefresh: () => {
+      void pullCloud();
+    },
+    onError: (message) => {
+      set({ error: message });
+    },
+  });
+}
+
 async function activate(session: CloudSession, useServerAI = state.useServerAI): Promise<void> {
+  stopStream?.();
   set({ status: 'connecting', session, error: null });
   try {
-    const workspace = await fetchWorkspace(session);
+    const [workspace, classes] = await Promise.all([
+      fetchWorkspace(session),
+      listCloudClasses(session).catch(() => []),
+    ]);
     if (workspace.data) {
       const prepared = prepareWorkspace(workspace.data, session);
       actions.replaceData(prepared);
@@ -129,6 +159,7 @@ async function activate(session: CloudSession, useServerAI = state.useServerAI):
         lastSyncedJson: JSON.stringify(prepareWorkspace(prepared, session, true)),
         lastSyncedAt: new Date().toISOString(),
         session,
+        classes,
         error: null,
       });
     } else if (session.user.role === 'teacher') {
@@ -142,6 +173,7 @@ async function activate(session: CloudSession, useServerAI = state.useServerAI):
         lastSyncedJson: JSON.stringify(transport),
         lastSyncedAt: new Date().toISOString(),
         session,
+        classes,
         error: null,
       });
     } else {
@@ -151,6 +183,7 @@ async function activate(session: CloudSession, useServerAI = state.useServerAI):
         'workspace_missing',
       );
     }
+    startLiveStream(session);
     persistSession(session, useServerAI);
   } catch (error) {
     set({
@@ -229,7 +262,57 @@ export async function connectCloud(input: {
   }
 }
 
+export async function switchCloudClass(classroom: CloudClass): Promise<void> {
+  const session = state.session;
+  if (!session) throw new Error('Connect to a classroom server first.');
+  if (classroom.id === session.classroom.id) return;
+  await activate({ ...session, classroom });
+  if (state.status !== 'connected') throw new Error(state.error ?? 'Could not open that class.');
+}
+
+export async function createClassAndSwitch(name: string): Promise<void> {
+  const session = state.session;
+  if (!session) throw new Error('Connect to a classroom server first.');
+  const classroom = await createClassRequest(session, name);
+  await activate({ ...session, classroom });
+  if (state.status !== 'connected') throw new Error(state.error ?? 'Class created, but it could not be opened.');
+}
+
+export async function joinClassAndSwitch(joinCode: string): Promise<void> {
+  const session = state.session;
+  if (!session) throw new Error('Connect to a classroom server first.');
+  const classroom = await joinClassRequest(session, joinCode);
+  await activate({ ...session, classroom });
+  if (state.status !== 'connected') throw new Error(state.error ?? 'Could not join that class.');
+}
+
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  const session = state.session;
+  if (!session) throw new Error('Connect to a classroom server first.');
+  const token = await changeCloudPassword(session, currentPassword, newPassword);
+  const next = { ...session, token };
+  persistSession(next, state.useServerAI);
+  set({ session: next });
+  startLiveStream(next);
+}
+
+export async function logoutEverywhere(password: string): Promise<void> {
+  const session = state.session;
+  if (!session) throw new Error('Connect to a classroom server first.');
+  await logoutAllCloudSessions(session, password);
+  disconnectCloud();
+}
+
+export async function deleteAccount(password: string): Promise<void> {
+  const session = state.session;
+  if (!session) throw new Error('Connect to a classroom server first.');
+  await deleteCloudAccount(session, password);
+  disconnectCloud();
+}
+
 export function disconnectCloud(): void {
+  stopStream?.();
+  stopStream = null;
   const useServerAI = state.useServerAI;
   state = { ...initial, useServerAI };
   persistSession(null, useServerAI);
@@ -245,7 +328,10 @@ export async function pullCloud(): Promise<void> {
   const session = state.session;
   if (!session || state.status !== 'connected') return;
   try {
-    const workspace = await fetchWorkspace(session);
+    const [workspace, classes] = await Promise.all([
+      fetchWorkspace(session),
+      listCloudClasses(session).catch(() => []),
+    ]);
     if (workspace.data && workspace.version > state.version) {
       applyRemote(workspace.data, session, workspace.version);
     }
@@ -275,7 +361,10 @@ export async function pushCloud(): Promise<void> {
   } catch (error) {
     if (error instanceof CloudError && error.status === 409) {
       try {
-        const workspace = await fetchWorkspace(session);
+        const [workspace, classes] = await Promise.all([
+      fetchWorkspace(session),
+      listCloudClasses(session).catch(() => []),
+    ]);
         if (workspace.data) {
           applyRemote(workspace.data, session, workspace.version);
           set({ syncing: false, error: 'The classroom changed elsewhere — refreshed with the latest version.' });
@@ -309,5 +398,10 @@ export function useCloud(): CloudState {
 export function getCloudState(): CloudState {
   return state;
 }
+
+
+
+
+
 
 

@@ -60,8 +60,48 @@ test('teacher and student share a cloud classroom; teacher runs code natively', 
   await expect(student.getByText('Think in Pseudocode').first()).toBeVisible();
   await student.screenshot({ path: 'docs/screens/cloud-student.png', fullPage: false });
 
+  // The teacher watches the class version while the student completes a block.
+  await page.goto('/#/settings');
+  await page.getByRole('button', { name: 'Cloud classroom' }).click();
+  await expect(page.getByRole('heading', { name: className })).toBeVisible();
+  const versionNode = page.locator('.cloud-facts > div').nth(2).locator('b');
+  const versionBefore = Number(await versionNode.innerText());
+
+  await student.goto('/#/lesson/lesson-1');
+  await expect(student.getByRole('heading', { name: 'Think in Pseudocode' })).toBeVisible();
+  const firstBlock = student.locator('#block-l1-b1');
+  await firstBlock.getByRole('button', { name: /Mark complete/ }).click();
+  await expect(firstBlock.getByText('Done', { exact: true })).toBeVisible();
+
+  await expect
+    .poll(async () => Number(await versionNode.innerText()), { timeout: 20_000 })
+    .toBeGreaterThan(versionBefore);
+
+  // Teachers can create and switch between multiple classes.
+  await page.getByLabel('New class name').fill(`${className} Two`);
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(page.getByRole('heading', { name: `${className} Two` })).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('.cloud-class')).toHaveCount(2);
+  await page.screenshot({ path: 'docs/screens/cloud-classes.png', fullPage: false });
+
+  await page
+    .locator('.cloud-class')
+    .filter({ has: page.getByText(className, { exact: true }) })
+    .click();
+  await expect(page.getByRole('heading', { name: className })).toBeVisible({ timeout: 20_000 });
+
+  // Account security: change the teacher password and keep the session alive.
+  await page.getByText('Account security', { exact: true }).click();
+  await page.getByLabel('Current password').fill('cloud teacher password');
+  await page.getByLabel('New password').fill('cloud teacher password 2');
+  await page.getByRole('button', { name: 'Update password' }).click();
+  await expect(page.locator('.toast', { hasText: 'Password updated' })).toBeVisible();
+
   await studentContext.close();
   expect(pageErrors).toEqual([]);
 });
+
+
+
 
 

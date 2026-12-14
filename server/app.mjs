@@ -42,9 +42,13 @@ function base64url(value) {
   return Buffer.from(value).toString('base64url');
 }
 
-function signToken(userId, secret) {
+function signToken(userId, secret, version = 0) {
   const payload = base64url(
-    JSON.stringify({ sub: userId, exp: Math.floor(Date.now() / 1000) + TOKEN_TTL_SECONDS }),
+    JSON.stringify({
+      sub: userId,
+      ver: version,
+      exp: Math.floor(Date.now() / 1000) + TOKEN_TTL_SECONDS,
+    }),
   );
   const signature = createHmac('sha256', secret).update(payload).digest('base64url');
   return `${payload}.${signature}`;
@@ -62,7 +66,7 @@ function verifyToken(token, secret) {
     const decoded = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
     if (!decoded || typeof decoded.sub !== 'string') return null;
     if (typeof decoded.exp !== 'number' || decoded.exp < Math.floor(Date.now() / 1000)) return null;
-    return decoded.sub;
+    return decoded;
   } catch {
     return null;
   }
@@ -276,6 +280,7 @@ export function createApp(options = {}) {
       role TEXT NOT NULL CHECK (role IN ('teacher','student')),
       password_hash TEXT NOT NULL,
       password_salt TEXT NOT NULL,
+      token_version INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL
     );
     CREATE TABLE IF NOT EXISTS classes (
@@ -299,7 +304,19 @@ export function createApp(options = {}) {
       updated_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_memberships_user ON memberships(user_id);
+    CREATE TABLE IF NOT EXISTS audit_log (
+      id TEXT PRIMARY KEY,
+      class_id TEXT,
+      actor_id TEXT,
+      action TEXT NOT NULL,
+      detail TEXT,
+      created_at TEXT NOT NULL
+    );
   `);
+  const userColumns = db.prepare('PRAGMA table_info(users)').all().map((row) => row.name);
+  if (!userColumns.includes('token_version')) {
+    db.exec('ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0');
+  }
 
   const statements = {
     userByEmail: db.prepare('SELECT * FROM users WHERE email = ?'),
@@ -325,11 +342,27 @@ export function createApp(options = {}) {
       'INSERT INTO workspaces (class_id,data,version,updated_at) VALUES (?,?,?,?) ON CONFLICT(class_id) DO UPDATE SET data=excluded.data, version=excluded.version, updated_at=excluded.updated_at',
     ),
     countUsers: db.prepare('SELECT COUNT(*) AS count FROM users'),
+    updatePassword: db.prepare(
+      'UPDATE users SET password_hash=?, password_salt=?, token_version=token_version+1 WHERE id=?',
+    ),
+    revokeTokens: db.prepare('UPDATE users SET token_version=token_version+1 WHERE id=?'),
+    classesOwned: db.prepare('SELECT id FROM classes WHERE teacher_id=?'),
+    deleteWorkspace: db.prepare('DELETE FROM workspaces WHERE class_id=?'),
+    deleteMembershipsForClass: db.prepare('DELETE FROM memberships WHERE class_id=?'),
+    deleteClass: db.prepare('DELETE FROM classes WHERE id=?'),
+    deleteMembershipsForUser: db.prepare('DELETE FROM memberships WHERE user_id=?'),
+    deleteUser: db.prepare('DELETE FROM users WHERE id=?'),
+    insertAudit: db.prepare(
+      'INSERT INTO audit_log (id,class_id,actor_id,action,detail,created_at) VALUES (?,?,?,?,?,?)',
+    ),
+    listAudit: db.prepare(
+      'SELECT id,actor_id,action,detail,created_at FROM audit_log WHERE class_id=? ORDER BY created_at DESC LIMIT 100',
+    ),
   };
 
   const rate = new Map();
-  function checkRate(userId, route, limit, windowMs) {
-    const key = `${userId}:${route}`;
+  const eventStreams = new Map();
+  function consumeRate(key, limit, windowMs) {
     const now = Date.now();
     const entry = rate.get(key);
     if (!entry || entry.reset <= now) {
@@ -340,6 +373,26 @@ export function createApp(options = {}) {
     if (entry.count > limit) throw new HttpError(429, 'Too many requests. Try again shortly.', 'rate_limited');
   }
 
+  function checkRate(userId, route, limit, windowMs) {
+    consumeRate(`${userId}:${route}`, limit, windowMs);
+  }
+  function audit(classId, actorId, action, detail = '') {
+    statements.insertAudit.run(randomUUID(), classId, actorId, action, detail, new Date().toISOString());
+  }
+
+  function broadcast(classId, payload) {
+    const subscribers = eventStreams.get(classId);
+    if (!subscribers) return;
+    const frame = `event: ${payload.type}\ndata: ${JSON.stringify(payload)}\n\n`;
+    for (const response of [...subscribers]) {
+      try {
+        response.write(frame);
+      } catch {
+        subscribers.delete(response);
+      }
+    }
+    if (subscribers.size === 0) eventStreams.delete(classId);
+  }
   function publicUser(row) {
     return { id: row.id, email: row.email, name: row.name, role: row.role };
   }
@@ -365,10 +418,13 @@ export function createApp(options = {}) {
     if (!header || !header.startsWith('Bearer ')) {
       throw new HttpError(401, 'Authentication required.', 'unauthenticated');
     }
-    const userId = verifyToken(header.slice(7), secret);
-    if (!userId) throw new HttpError(401, 'Session expired or invalid.', 'invalid_token');
-    const user = statements.userById.get(userId);
+    const decoded = verifyToken(header.slice(7), secret);
+    if (!decoded) throw new HttpError(401, 'Session expired or invalid.', 'invalid_token');
+    const user = statements.userById.get(decoded.sub);
     if (!user) throw new HttpError(401, 'Account not found.', 'invalid_token');
+    if ((user.token_version ?? 0) !== decoded.ver) {
+      throw new HttpError(401, 'This session was signed out. Sign in again.', 'session_revoked');
+    }
     return user;
   }
 
@@ -614,6 +670,8 @@ export function createApp(options = {}) {
     }
 
     if (pathname === '/api/auth/register' && method === 'POST') {
+      const ip = req.socket.remoteAddress ?? 'unknown';
+      consumeRate(`register:${ip}`, 10, 60 * 60_000);
       const body = await readJson(req);
       const email = isEmail(body.email) ? normalizeEmail(body.email) : null;
       const name = str(body.name, 2, 60);
@@ -675,7 +733,8 @@ export function createApp(options = {}) {
         throw error;
       }
 
-      const token = signToken(userId, secret);
+      if (role === 'student') broadcast(classRow.id, { type: 'refresh', reason: 'member_joined' });
+      const token = signToken(userId, secret, 0);
       json(res, 201, {
         token,
         user: { id: userId, email, name, role },
@@ -685,10 +744,12 @@ export function createApp(options = {}) {
     }
 
     if (pathname === '/api/auth/login' && method === 'POST') {
+      const ip = req.socket.remoteAddress ?? 'unknown';
       const body = await readJson(req);
       const email = isEmail(body.email) ? normalizeEmail(body.email) : null;
       const password = typeof body.password === 'string' ? body.password : '';
       if (!email || !password) throw new HttpError(400, 'Email and password are required.');
+      consumeRate(`login:${email}:${ip}`, 10, 5 * 60_000);
       const user = statements.userByEmail.get(email);
       if (!user || !verifyPassword(password, user.password_salt, user.password_hash)) {
         throw new HttpError(401, 'Email or password is incorrect.', 'invalid_credentials');
@@ -697,7 +758,7 @@ export function createApp(options = {}) {
       if (!classRow) throw new HttpError(409, 'This account is not attached to a classroom.', 'no_class');
       const role = classRow.member_role ?? (classRow.teacher_id === user.id ? 'teacher' : 'student');
       json(res, 200, {
-        token: signToken(user.id, secret),
+        token: signToken(user.id, secret, user.token_version ?? 0),
         user: publicUser(user),
         class: classSummary(classRow, role),
       });
@@ -717,9 +778,80 @@ export function createApp(options = {}) {
       return;
     }
 
+    if (pathname === '/api/auth/password' && method === 'PUT') {
+      const body = await readJson(req);
+      const currentPassword = typeof body.currentPassword === 'string' ? body.currentPassword : '';
+      const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
+      if (!verifyPassword(currentPassword, user.password_salt, user.password_hash)) {
+        throw new HttpError(401, 'Current password is incorrect.', 'invalid_credentials');
+      }
+      if (newPassword.length < 8 || newPassword.length > 200) {
+        throw new HttpError(400, 'New password must be at least 8 characters.');
+      }
+      const { salt, hash } = hashPassword(newPassword);
+      statements.updatePassword.run(hash, salt, user.id);
+      const token = signToken(user.id, secret, (user.token_version ?? 0) + 1);
+      json(res, 200, { token });
+      return;
+    }
+
+    if (pathname === '/api/auth/logout-all' && method === 'POST') {
+      const body = await readJson(req);
+      const password = typeof body.password === 'string' ? body.password : '';
+      if (!verifyPassword(password, user.password_salt, user.password_hash)) {
+        throw new HttpError(401, 'Password is incorrect.', 'invalid_credentials');
+      }
+      statements.revokeTokens.run(user.id);
+      json(res, 200, { ok: true });
+      return;
+    }
+
+    if (pathname === '/api/auth/account' && method === 'DELETE') {
+      const body = await readJson(req);
+      const password = typeof body.password === 'string' ? body.password : '';
+      if (!verifyPassword(password, user.password_salt, user.password_hash)) {
+        throw new HttpError(401, 'Password is incorrect.', 'invalid_credentials');
+      }
+      const owned = statements.classesOwned.all(user.id);
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        for (const row of owned) {
+          statements.deleteWorkspace.run(row.id);
+          statements.deleteMembershipsForClass.run(row.id);
+          statements.deleteClass.run(row.id);
+        }
+        statements.deleteMembershipsForUser.run(user.id);
+        statements.deleteUser.run(user.id);
+        db.exec('COMMIT');
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+      json(res, 200, { ok: true });
+      return;
+    }
+
     if (pathname === '/api/classes' && method === 'GET') {
       const classes = statements.classesForUser.all(user.id).map((row) => classSummary(row, row.member_role));
       json(res, 200, { classes });
+      return;
+    }
+
+    if (pathname === '/api/classes' && method === 'POST') {
+      if (user.role !== 'teacher') {
+        throw new HttpError(403, 'Only teacher accounts can create a class.', 'teacher_required');
+      }
+      const body = await readJson(req);
+      const name = str(body.name, 2, 80);
+      if (!name) throw new HttpError(400, 'A class name between 2 and 80 characters is required.');
+      let code = makeJoinCode();
+      while (statements.classByCode.get(code)) code = makeJoinCode();
+      const classId = randomUUID();
+      const now = new Date().toISOString();
+      statements.insertClass.run(classId, name, code, user.id, now);
+      statements.insertMembership.run(classId, user.id, 'teacher', now);
+      const row = statements.classById.get(classId);
+      json(res, 201, { class: classSummary(row, 'teacher') });
       return;
     }
 
@@ -730,12 +862,67 @@ export function createApp(options = {}) {
       const classRow = statements.classByCode.get(code);
       if (!classRow) throw new HttpError(404, 'No class matches that join code.', 'class_not_found');
       statements.insertMembership.run(classRow.id, user.id, 'student', new Date().toISOString());
+      audit(classRow.id, user.id, 'class.join', code);
       const workspace = loadWorkspace(classRow.id);
       if (workspace.data) {
         const ensured = ensureStudentInWorkspace(workspace.data, user);
-        if (ensured.changed) saveWorkspace(classRow.id, ensured.data, workspace.version + 1);
+        if (ensured.changed) {
+          saveWorkspace(classRow.id, ensured.data, workspace.version + 1);
+          broadcast(classRow.id, { type: 'workspace', version: workspace.version + 1, reason: 'member_joined' });
+        }
       }
+      broadcast(classRow.id, { type: 'refresh', reason: 'member_joined' });
       json(res, 200, { class: classSummary(classRow, 'student') });
+      return;
+    }
+
+    const eventsMatch = pathname.match(/^\/api\/classes\/([^/]+)\/events$/);
+    if (eventsMatch && method === 'GET') {
+      const classId = eventsMatch[1];
+      requireClass(user, classId);
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache, no-transform',
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no',
+      });
+      res.write('retry: 3000\n\n');
+      res.write(`event: ready\ndata: ${JSON.stringify({ ok: true, classId })}\n\n`);
+      const subscribers = eventStreams.get(classId) ?? new Set();
+      subscribers.add(res);
+      eventStreams.set(classId, subscribers);
+      const heartbeat = setInterval(() => {
+        try {
+          res.write(': keep-alive\n\n');
+        } catch {
+          subscribers.delete(res);
+        }
+      }, 25_000);
+      heartbeat.unref?.();
+      const cleanup = () => {
+        clearInterval(heartbeat);
+        subscribers.delete(res);
+        if (subscribers.size === 0) eventStreams.delete(classId);
+      };
+      req.on('close', cleanup);
+      res.on('close', cleanup);
+      res.on('error', cleanup);
+      return;
+    }
+
+    const auditMatch = pathname.match(/^\/api\/classes\/([^/]+)\/audit$/);
+    if (auditMatch && method === 'GET') {
+      const classId = auditMatch[1];
+      const membership = requireClass(user, classId);
+      if (membership.role !== 'teacher') throw new HttpError(403, 'Only the teacher can view the audit log.');
+      const entries = statements.listAudit.all(classId).map((row) => ({
+        id: row.id,
+        actorId: row.actor_id,
+        action: row.action,
+        detail: row.detail,
+        createdAt: row.created_at,
+      }));
+      json(res, 200, { entries });
       return;
     }
 
@@ -800,6 +987,7 @@ export function createApp(options = {}) {
             return;
           }
           saveWorkspace(classId, safeData, workspace.version + 1);
+          broadcast(classId, { type: 'workspace', version: workspace.version + 1, actor: user.id });
           json(res, 200, { data: safeData, version: workspace.version + 1 });
           return;
         }
@@ -809,6 +997,7 @@ export function createApp(options = {}) {
         }
         const merged = sanitizeWorkspace(mergeStudentWorkspace(workspace.data, safeData, user));
         saveWorkspace(classId, merged, workspace.version + 1);
+        broadcast(classId, { type: 'workspace', version: workspace.version + 1, actor: user.id });
         json(res, 200, { data: merged, version: workspace.version + 1 });
         return;
       }
@@ -904,10 +1093,33 @@ export function createApp(options = {}) {
       corsOrigins,
     },
     close() {
+      for (const subscribers of eventStreams.values()) {
+        for (const response of subscribers) {
+          try {
+            response.end();
+          } catch {
+            // already closed
+          }
+        }
+      }
+      eventStreams.clear();
       db.close();
     },
   };
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

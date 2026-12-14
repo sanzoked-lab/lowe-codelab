@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: lowe-codelab
+    runtime: docker
+    plan: starter
+    region: oregon
+    dockerfilePath: ./server/Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: DATA_DIR
+        value: /app/server/data
+      - key: STATIC_DIR
+        value: /app/out
+      - key: EXECUTOR
+        value: local
+      - key: PYTHON_BIN
+        value: python3
+      - key: AI_BASE_URL
+        sync: false
+      - key: AI_MODEL
+        value: qwen2.5:3b
+      - key: AI_API_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+    disk:
+      name: lowe-data
+      mountPath: /app/server/data
+      sizeGB: 1

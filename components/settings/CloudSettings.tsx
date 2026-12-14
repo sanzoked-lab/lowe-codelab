@@ -8,17 +8,25 @@ import {
   Copy,
   LogIn,
   LogOut,
+  Plus,
   RefreshCw,
   ShieldCheck,
   Sparkles,
+  Trash2,
   UserPlus,
   Users,
   Wifi,
 } from 'lucide-react';
 import {
+  changePassword,
   connectCloud,
+  createClassAndSwitch,
+  deleteAccount,
   disconnectCloud,
+  joinClassAndSwitch,
+  logoutEverywhere,
   setUseServerAI,
+  switchCloudClass,
   syncCloud,
   useCloud,
 } from '@/lib/cloud/store';
@@ -37,7 +45,14 @@ export function CloudSettings() {
   const [role, setRole] = useState<'teacher' | 'student'>('teacher');
   const [className, setClassName] = useState('');
   const [joinCode, setJoinCode] = useState('');
+  const [newClassName, setNewClassName] = useState('');
+  const [switchCode, setSwitchCode] = useState('');
   const [busy, setBusy] = useState(false);
+  const [classBusy, setClassBusy] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [accountPassword, setAccountPassword] = useState('');
+  const [accountBusy, setAccountBusy] = useState(false);
 
   const submit = async () => {
     if (!email.trim() || !password) {
@@ -131,6 +146,253 @@ export function CloudSettings() {
             </b>
           </div>
         </div>
+
+        <div className="cloud-classes">
+          <div className="formula-block-title">
+            <Users size={13} /> Your classes
+          </div>
+          {cloud.classes.length > 0 ? (
+            <div className="cloud-class-list">
+              {cloud.classes.map((entry) => (
+                <button
+                  key={entry.id}
+                  type="button"
+                  className={`cloud-class${entry.id === session.classroom.id ? ' on' : ''}`}
+                  disabled={classBusy || entry.id === session.classroom.id}
+                  onClick={async () => {
+                    setClassBusy(true);
+                    try {
+                      await switchCloudClass(entry);
+                      toast({ title: `Switched to ${entry.name}`, tone: 'success' });
+                    } catch (error) {
+                      toast({
+                        title: 'Could not switch class',
+                        message: error instanceof Error ? error.message : undefined,
+                        tone: 'error',
+                      });
+                    } finally {
+                      setClassBusy(false);
+                    }
+                  }}
+                >
+                  <b>{entry.name}</b>
+                  <span>
+                    {entry.role} · {entry.joinCode}
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="tiny">No classes listed yet.</p>
+          )}
+
+          <div className="cloud-class-actions">
+            <div className="cloud-class-form">
+              <input
+                className="input"
+                value={newClassName}
+                onChange={(event) => setNewClassName(event.target.value)}
+                placeholder="New class name"
+                aria-label="New class name"
+              />
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={classBusy}
+                onClick={async () => {
+                  if (newClassName.trim().length < 2) {
+                    toast({ title: 'Enter a class name', tone: 'error' });
+                    return;
+                  }
+                  setClassBusy(true);
+                  try {
+                    await createClassAndSwitch(newClassName.trim());
+                    setNewClassName('');
+                    toast({ title: 'New class created', tone: 'success' });
+                  } catch (error) {
+                    toast({
+                      title: 'Could not create class',
+                      message: error instanceof Error ? error.message : undefined,
+                      tone: 'error',
+                    });
+                  } finally {
+                    setClassBusy(false);
+                  }
+                }}
+              >
+                <Plus size={13} /> Create
+              </button>
+            </div>
+            <div className="cloud-class-form">
+              <input
+                className="input mono"
+                value={switchCode}
+                onChange={(event) => setSwitchCode(event.target.value.toUpperCase())}
+                placeholder="Join code"
+                maxLength={8}
+                aria-label="Class code to join"
+              />
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={classBusy}
+                onClick={async () => {
+                  if (switchCode.trim().length < 4) {
+                    toast({ title: 'Enter a join code', tone: 'error' });
+                    return;
+                  }
+                  setClassBusy(true);
+                  try {
+                    await joinClassAndSwitch(switchCode.trim());
+                    setSwitchCode('');
+                    toast({ title: 'Joined class', tone: 'success' });
+                  } catch (error) {
+                    toast({
+                      title: 'Could not join class',
+                      message: error instanceof Error ? error.message : undefined,
+                      tone: 'error',
+                    });
+                  } finally {
+                    setClassBusy(false);
+                  }
+                }}
+              >
+                <LogIn size={13} /> Join
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <details className="cloud-account">
+          <summary>
+            <ShieldCheck size={13} /> Account security
+          </summary>
+          <div className="cloud-account-body">
+            <div className="cloud-account-row">
+              <input
+                type="password"
+                className="input"
+                value={currentPassword}
+                onChange={(event) => setCurrentPassword(event.target.value)}
+                placeholder="Current password"
+                aria-label="Current password"
+                autoComplete="current-password"
+              />
+              <input
+                type="password"
+                className="input"
+                value={newPassword}
+                onChange={(event) => setNewPassword(event.target.value)}
+                placeholder="New password (8+ characters)"
+                aria-label="New password"
+                autoComplete="new-password"
+              />
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={accountBusy}
+                onClick={async () => {
+                  if (!currentPassword || newPassword.length < 8) {
+                    toast({ title: 'Enter your current and new password', tone: 'error' });
+                    return;
+                  }
+                  setAccountBusy(true);
+                  try {
+                    await changePassword(currentPassword, newPassword);
+                    setCurrentPassword('');
+                    setNewPassword('');
+                    toast({ title: 'Password updated', message: 'Other sessions were signed out.', tone: 'success' });
+                  } catch (error) {
+                    toast({
+                      title: 'Could not update password',
+                      message: error instanceof Error ? error.message : undefined,
+                      tone: 'error',
+                    });
+                  } finally {
+                    setAccountBusy(false);
+                  }
+                }}
+              >
+                Update password
+              </button>
+            </div>
+
+            <div className="cloud-account-row">
+              <input
+                type="password"
+                className="input"
+                value={accountPassword}
+                onChange={(event) => setAccountPassword(event.target.value)}
+                placeholder="Account password"
+                aria-label="Account password"
+                autoComplete="current-password"
+              />
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={accountBusy}
+                onClick={async () => {
+                  if (!accountPassword) {
+                    toast({ title: 'Enter your password', tone: 'error' });
+                    return;
+                  }
+                  setAccountBusy(true);
+                  try {
+                    await logoutEverywhere(accountPassword);
+                    toast({ title: 'Signed out everywhere', tone: 'success' });
+                  } catch (error) {
+                    toast({
+                      title: 'Could not sign out everywhere',
+                      message: error instanceof Error ? error.message : undefined,
+                      tone: 'error',
+                    });
+                  } finally {
+                    setAccountBusy(false);
+                  }
+                }}
+              >
+                <LogOut size={13} /> Sign out everywhere
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger btn-sm"
+                disabled={accountBusy}
+                onClick={async () => {
+                  if (!accountPassword) {
+                    toast({ title: 'Enter your password', tone: 'error' });
+                    return;
+                  }
+                  if (
+                    !window.confirm(
+                      'Delete this account and every class you own? Lessons, submissions and class data will be removed. This cannot be undone.',
+                    )
+                  ) {
+                    return;
+                  }
+                  setAccountBusy(true);
+                  try {
+                    await deleteAccount(accountPassword);
+                    toast({ title: 'Account deleted', tone: 'success' });
+                  } catch (error) {
+                    toast({
+                      title: 'Could not delete account',
+                      message: error instanceof Error ? error.message : undefined,
+                      tone: 'error',
+                    });
+                  } finally {
+                    setAccountBusy(false);
+                  }
+                }}
+              >
+                <Trash2 size={13} /> Delete account
+              </button>
+            </div>
+            <p className="tiny">
+              Updating your password signs out other devices. Deleting your account removes classes you own and
+              cannot be undone; your local offline copy stays on this device.
+            </p>
+          </div>
+        </details>
 
         {cloud.error ? (
           <div className="notice formula-error">
@@ -368,3 +630,7 @@ export function CloudSettings() {
     </div>
   );
 }
+
+
+
+

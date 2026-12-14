@@ -16,8 +16,9 @@ Built as a mobile-first web app with **Next.js 16 · React 19 · TypeScript**, s
 | --- | --- |
 | **Teacher Studio** | SmartBoard canvas, lesson builder with six block types, assignment builder with auto-grading tests, roster, join code, announcements, class analytics |
 | **Formula Studio** | Write a formula and an increment; generate a complete loop program with execution output, variables, iteration details, step-by-step explanation and one-click handoff to the Code Lab |
-| **Cloud classroom** | Optional self-hosted backend: real teacher/student accounts, classes, 6-character join codes, shared workspace sync, server-side native execution and managed AI |
+| **Cloud classroom** | Optional self-hosted backend: real accounts, multiple classes, join codes, real-time SSE sync, password changes/revocation, account deletion, audit log, server-side native execution and managed AI |
 | **Native execution** | Compile and run C, C++ and Python on the classroom server with timeouts and output limits; the browser stays on the safe interpreter by default |
+| **Account security** | Password change, sign-out-everywhere, account deletion, revoked sessions, login rate limits; teachers create and switch between multiple classes |
 | **Student Lab** | Interactive lesson player, quizzes with explanations, coding challenges with hints and tests, assignments, XP, streaks, progress charts |
 | **SmartBoard** | Pen/eraser, shape recognition with geometric correction (line, arrow, rectangle, ellipse, diamond, triangle), single-stroke handwriting recognition, handwriting → code |
 | **Conversion Engine** | Pseudocode ⇄ Python ⇄ C ⇄ C++, with line-anchored diagnostics for anything that cannot be translated safely |
@@ -89,7 +90,8 @@ The server hosts the app and API at <http://localhost:4310>. In the app open **S
 | `npm run dev` | Development server |
 | `npm run build` | Static export to `out/` |
 | `npm test` | Vitest engine suites (language, runtime, flowchart, sketch, AI, integration) |
-| `npm run test:server` | Backend API tests (auth, classes, sync, execution, AI proxy) |
+| `npm run test:server` | Backend API tests (auth, classes, SSE, sync, security, execution, AI proxy) |
+| `npm run backup:server` | Online SQLite backup of the cloud classroom |
 | `npm run server` | Run the optional cloud classroom server |
 | `npm run typecheck` | Strict TypeScript check |
 | `npm run verify` | Typecheck + tests + production build |
@@ -234,16 +236,23 @@ The full classroom (static app + API + SQLite + native execution + AI proxy) can
 
 ```bash
 docker compose up --build -d
+# or pull the published multi-arch image:
+docker run -p 4310:4310 -v lowe-data:/app/server/data \
+  -e AUTH_SECRET=<long-random-secret> \
+  ghcr.io/sanzoked-lab/lowe-codelab:latest
 ```
 
-Set `AUTH_SECRET`, `AI_BASE_URL`, `AI_MODEL` and `CORS_ORIGINS` in `.env`. The image builds the frontend, installs Python/gcc/g++, persists SQLite in a volume, and serves everything on port 4310. See [server/README.md](server/README.md) for VPS, reverse-proxy/HTTPS, Docker executor and backup notes.
+Set `AUTH_SECRET`, `AI_BASE_URL`, `AI_MODEL` and `CORS_ORIGINS` in `.env`. The image builds the frontend, installs Python/gcc/g++, persists SQLite in a volume, and serves everything on port 4310. See [server/README.md](server/README.md), [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), [docs/PILOT.md](docs/PILOT.md) and [docs/PRIVACY.md](docs/PRIVACY.md).
+
+GitHub Actions publishes the image to GHCR on `main` and version tags. The Docker image was built and run locally; accounts, static app, Python, C and Ollama were verified inside the container.
 
 ## Testing and verification
 
 - **Vitest** covers parsers, generators, round-trips, the interpreter and trace semantics, grading, flowcharts, flowchart authoring, shape recognition, handwriting, the AI engine, formula generation, curriculum packages, remote config, and end-to-end engine smoke tests — **279 tests across 23 files**.
-- **Backend** — **10 `node:test` API tests** cover health, auth, duplicate accounts, token checks, teacher/student join codes, workspace permissions and merge behavior, AI-key stripping, Python and C execution, request limits, static serving and CORS.
+- **Backend** — **13 `node:test` API tests** cover health, auth, duplicate accounts, token checks, teacher/student join codes, multiple classes, workspace permissions and merge behavior, SSE live updates, password revocation, account deletion, audit entries, AI-key stripping, Python and C execution, request limits, static serving and CORS.
 - **Real compilers** — generated C (`gcc -std=c11`) and C++ (`g++ -std=c++17`) are compiled and executed; generated Python runs under `python`. Tests skip gracefully if a tool is absent.
-- **Playwright** exercises dashboard, theme, roles, command palette, running/visualising/converting code, flowcharts, SmartBoard shape + handwriting, Formula Studio, the visual flowchart builder, lesson quiz, assignment submission, teacher authoring, roster changes, settings, cloud registration/join/native execution, mobile layouts, Firefox and WebKit — **23 browser checks** when the cloud E2E server is configured, plus **2 production-only checks** (static export and offline reload).
+- **Playwright** exercises dashboard, theme, roles, command palette, running/visualising/converting code, flowcharts, SmartBoard shape + handwriting, Formula Studio, the visual flowchart builder, lesson quiz, assignment submission, teacher authoring, roster changes, settings, cloud registration/join/real-time sync/native execution/multi-class/password change, mobile layouts, Firefox and WebKit — **23 browser checks** when the cloud E2E server is configured, plus **2 production-only checks** (static export and offline reload).
+- **Docker** — production image built, started, and verified for static serving, registration, Python, C and Ollama; Compose configuration validated.
 - **Accessibility** — axe-core WCAG 2 A/AA scan on five key pages with zero serious/critical violations; keyboard focus trapping in dialogs and a skip link.
 - **Dependency audit** — `npm audit --omit=dev` reports 0 vulnerabilities on the shipped stack (Next 16.5.1 / React 19).
 - Run the client with `npm run verify`, the backend with `npm run test:server`, and browsers with `npm run test:e2e`.
@@ -254,8 +263,8 @@ Set `AUTH_SECRET`, `AI_BASE_URL`, `AI_MODEL` and `CORS_ORIGINS` in `.env`. The i
 - The bundled `local` executor is process isolation, not a hostile-code sandbox. Use Docker mode on an isolated host for untrusted classes.
 - Handwriting recognition is single-stroke and case-insensitive (uppercase templates). Multi-stroke cursive OCR is not implemented.
 - Flowcharts of `break`/`continue`/`return` are approximate.
-- Cloud sync is polling-based (about 20 seconds), supports one classroom membership per user, and has no password-reset/account-deletion flow yet.
-- Student grades/progress are client-reported; do not use this build as a high-stakes assessment system without server-side grading.
+- Cloud sync is real-time over SSE with a polling fallback; the UI supports multiple classes and switching. Password changes and “sign out everywhere” revoke old sessions; forgotten passwords still need an email/SMTP reset flow.
+- Student grades/progress are client-reported; do not use this build as a high-stakes assessment system without server-side grading authority.
 - The UI is English-only. The printed lesson layout is print-ready, but there is no LMS/Common Cartridge importer.
 - GitHub Pages hosts the static app only. Cloud requires a Node host with persistent disk; a custom domain and app-store wrappers require accounts/DNS and signing credentials that are not part of this repository.
 - The AI tutor is a teaching aid. Always run the code and the tests.
@@ -263,9 +272,8 @@ Set `AUTH_SECRET`, `AI_BASE_URL`, `AI_MODEL` and `CORS_ORIGINS` in `.env`. The i
 ## Roadmap
 
 - Multi-stroke handwriting and cursive/symbol OCR
-- French/localised UI and full WCAG manual audit
-- Real-time WebSocket sync and server-side grading authority
-- Password reset, account deletion, multiple classes per user
+- French/localised UI and full manual WCAG audit
+- Email-based password reset (SMTP) and server-side grading authority
 - LMS/Common Cartridge import and richer PDF worksheets
 - Capacitor/App Store and Play Store wrappers (requires signing accounts and native SDKs)
 
