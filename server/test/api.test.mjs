@@ -272,6 +272,80 @@ test('students join by code, workspace merges progress and cannot overwrite less
   assert.equal(forbidden.status, 403);
 });
 
+test('grades assignment pseudocode on the server', async () => {
+  const login = await api('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'teacher@example.com', password: 'correct horse battery' },
+  });
+  const token = login.payload.token;
+  const classId = login.payload.class.id;
+  const joinCode = login.payload.class.joinCode;
+  const current = await api(`/api/classes/${classId}/workspace`, { token });
+  const data = {
+    ...current.payload.data,
+    assignments: [
+      ...(current.payload.data.assignments ?? []),
+      {
+        id: 'grade-a1',
+        title: 'Add two numbers',
+        brief: 'Read two numbers and print the sum.',
+        language: 'pseudocode',
+        starterCode: 'START\nSTOP',
+        tests: [
+          { id: 'g1', name: '4 + 7', inputs: ['4', '7'], expectedOutput: ['11'] },
+          { id: 'g2', name: '2 + 3', inputs: ['2', '3'], expectedOutput: ['5'] },
+        ],
+        dueAt: null,
+        published: true,
+        createdAt: new Date().toISOString(),
+        authorId: current.payload.data.teacher?.id ?? 'teacher-1',
+        lessonId: null,
+        xp: 50,
+      },
+    ],
+  };
+  const saved = await api(`/api/classes/${classId}/workspace`, {
+    method: 'PUT',
+    token,
+    body: { data, version: current.payload.version },
+  });
+  assert.equal(saved.status, 200);
+
+  const stamp = Date.now();
+  const student = await api('/api/auth/register', {
+    method: 'POST',
+    body: {
+      email: `grade-${stamp}@example.com`,
+      password: 'student grade password',
+      name: 'Grade Student',
+      role: 'student',
+      joinCode,
+    },
+  });
+  assert.equal(student.status, 201);
+  const studentToken = student.payload.token;
+
+  const correct = await api(`/api/classes/${classId}/assignments/grade-a1/grade`, {
+    method: 'POST',
+    token: studentToken,
+    body: { code: 'START\nINPUT A\nINPUT B\nPRINT A + B\nSTOP' },
+  });
+  assert.equal(correct.status, 200);
+  assert.equal(correct.payload.score, 100);
+  assert.equal(correct.payload.passed, true);
+  assert.equal(correct.payload.mode, 'server');
+
+  const wrong = await api(`/api/classes/${classId}/assignments/grade-a1/grade`, {
+    method: 'POST',
+    token: studentToken,
+    body: { code: 'START\nINPUT A\nINPUT B\nPRINT A - B\nSTOP' },
+  });
+  assert.equal(wrong.status, 200);
+  assert.equal(wrong.payload.passed, false);
+  assert.equal(wrong.payload.score, 0);
+  assert.equal(wrong.payload.outcomes[0].passed, false);
+});
+
 test('streams workspace changes to connected class members', async () => {
   const login = await api('/api/auth/login', {
     method: 'POST',
@@ -480,6 +554,7 @@ test('serves static files with SPA fallback and handles CORS', async () => {
   assert.equal(options.status, 204);
   assert.equal(options.headers.get('access-control-allow-origin'), '*');
 });
+
 
 
 

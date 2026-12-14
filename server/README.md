@@ -71,6 +71,7 @@ GET    /api/classes/:id/audit    teacher only (last 100 events)
 GET    /api/classes/:id/events   Server-Sent Events for live updates
 GET    /api/classes/:id/workspace
 PUT    /api/classes/:id/workspace {data,version}
+POST   /api/classes/:id/assignments/:assignmentId/grade {code}  server-side grading
 POST   /api/execute              {language:'python'|'c'|'cpp',code,stdin?}
 POST   /api/ai/chat              {messages:[{role,content}]}
 GET    /api/health
@@ -102,6 +103,16 @@ docker compose up --build -d
 
 The image builds the static frontend, installs Python and gcc/g++, and persists SQLite in the `lowe-data` volume. To run without Docker, use a process manager (systemd, NSSM, PM2) behind Caddy/nginx with TLS.
 
+## Server-side grading
+
+The server grades assignment submissions from the tests stored in the class workspace. Pseudocode is evaluated by the bundled safe interpreter (`server/generated/grader.mjs`); Python, C and C++ use the bounded native executor. Variable assertions are supported for pseudocode only. Rebuild the bundle after changing the language engine:
+
+```bash
+npm run build:grader
+```
+
+The browser uses the server result on submission when connected; it still grades locally for instant feedback.
+
 ## Backups
 
 The database is `DATA_DIR/lowe.db` (plus WAL files). Stop the server or use SQLite's online backup, then copy the file. Workspaces are JSON snapshots inside the `workspaces` table; accounts and classes are relational tables.
@@ -110,9 +121,12 @@ The database is `DATA_DIR/lowe.db` (plus WAL files). Stop the server or use SQLi
 
 - A full browser sign-in token is stored locally; use a trusted device and HTTPS.
 - Password reset is self-service (current password required) or account deletion; there is no email-based “forgot password” flow until SMTP is configured.
-- Grades/progress are reported by the browser. Native execution is bounded but not a full exam-grade assessment authority.
+- Assignment submissions are server-graded when connected, but XP/progress snapshots are still client-reported. Native variable assertions are not supported.
 - The bundled `local` executor is not a hostile-code sandbox; use Docker/isolated hosts for untrusted code.
 - The GitHub Pages deployment does not include this server. Cloud requires hosting the Node process somewhere with persistent disk; a public host, custom domain and app-store accounts are external resources.
+
+
+
 
 
 

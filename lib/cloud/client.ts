@@ -51,7 +51,10 @@ export class CloudError extends Error {
 export function normalizeBaseUrl(raw: string): string {
   const trimmed = raw.trim().replace(/\/+$/, '');
   if (!trimmed) {
-    if (typeof window !== 'undefined') return window.location.origin;
+    if (typeof window !== 'undefined') {
+      const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
+      return `${window.location.origin}${basePath}`;
+    }
     return '';
   }
   return trimmed;
@@ -227,6 +230,34 @@ export async function putWorkspace(
   );
 }
 
+export interface ServerGradeResult {
+  passed: boolean;
+  score: number;
+  outcomes: Array<{
+    testId: string;
+    name: string;
+    passed: boolean;
+    expected: string[];
+    actual: string[];
+    message: string;
+  }>;
+  mode: 'server';
+  language: string;
+  gradedAt: string;
+}
+
+export async function gradeAssignmentOnServer(
+  session: CloudSession,
+  assignmentId: string,
+  code: string,
+): Promise<ServerGradeResult> {
+  return request<ServerGradeResult>(
+    session.baseUrl,
+    `/api/classes/${encodeURIComponent(session.classroom.id)}/assignments/${encodeURIComponent(assignmentId)}/grade`,
+    { method: 'POST', token: session.token, body: { code } },
+  );
+}
+
 export async function executeOnServer(
   session: CloudSession,
   input: { language: 'python' | 'c' | 'cpp'; code: string; stdin?: string },
@@ -332,6 +363,8 @@ export async function chatOnServer(
     body: { messages },
   });
 }
+
+
 
 
 

@@ -2,7 +2,12 @@ import { fileURLToPath } from 'node:url';
 
 /** @type {import('next').NextConfig} */
 const isGitHubPages = process.env.GITHUB_PAGES === 'true';
-const basePath = isGitHubPages ? '/lowe-codelab' : '';
+const explicitBasePath = process.env.LOWE_BASE_PATH?.trim();
+const basePath = explicitBasePath
+  ? `/${explicitBasePath.replace(/^\/+|\/+$/g, '')}`
+  : isGitHubPages
+    ? '/lowe-codelab'
+    : '';
 const root = fileURLToPath(new URL('.', import.meta.url));
 
 const nextConfig = {
@@ -20,11 +25,13 @@ const nextConfig = {
   turbopack: { root },
   env: {
     NEXT_PUBLIC_BASE_PATH: basePath,
-    NEXT_PUBLIC_APP_VERSION: '1.3.0',
+    NEXT_PUBLIC_APP_VERSION: '1.4.0',
   },
 };
 
 export default nextConfig;
+
+
 
 
 

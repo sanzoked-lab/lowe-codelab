@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
 
 const CLOUD_URL = process.env.CLOUD_E2E_URL ?? '';
+const BASE = (process.env.PLAYWRIGHT_BASE_URL ?? '').replace(/\/?$/, '/') || '/';
+const appUrl = (path: string) => `${BASE}#${path}`;
 
 test.skip(!CLOUD_URL, 'Set CLOUD_E2E_URL to run the cloud classroom flow.');
 
@@ -12,7 +14,7 @@ test('teacher and student share a cloud classroom; teacher runs code natively', 
   const pageErrors: string[] = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
 
-  await page.goto('/#/settings');
+  await page.goto(appUrl('/settings'));
   await page.getByRole('button', { name: 'Cloud classroom' }).click();
   await page.getByRole('button', { name: 'Create account' }).first().click();
   await page.getByLabel('Classroom server URL').fill(CLOUD_URL);
@@ -28,13 +30,13 @@ test('teacher and student share a cloud classroom; teacher runs code natively', 
   expect(joinCode).toMatch(/^[A-Z2-9]{6}$/);
 
   // A brand-new cloud class has no students yet; the teacher shell must still render.
-  await page.goto('/#/');
+  await page.goto(appUrl('/'));
   await expect(page.locator('.content h1').first()).toBeVisible();
-  await page.goto('/#/classroom');
+  await page.goto(appUrl('/classroom'));
   await expect(page.locator('.content h1').first()).toBeVisible();
 
   // Teacher gets native execution from the classroom server.
-  await page.goto('/#/lab');
+  await page.goto(appUrl('/lab'));
   await page.getByLabel('Source language').selectOption('python');
   await page.getByLabel('Program source').fill('print(6 * 7)');
   await page.getByTestId('native-run').click();
@@ -44,7 +46,7 @@ test('teacher and student share a cloud classroom; teacher runs code natively', 
   // A student registers with the join code and receives the shared class content.
   const studentContext = await browser.newContext();
   const student = await studentContext.newPage();
-  await student.goto('/#/settings');
+  await student.goto(appUrl('/settings'));
   await student.getByRole('button', { name: 'Cloud classroom' }).click();
   await student.getByRole('button', { name: 'Create account' }).first().click();
   await student.getByLabel('Classroom server URL').fill(CLOUD_URL);
@@ -56,18 +58,18 @@ test('teacher and student share a cloud classroom; teacher runs code natively', 
   await student.getByRole('button', { name: 'Create account' }).last().click();
 
   await expect(student.getByRole('heading', { name: className })).toBeVisible({ timeout: 30_000 });
-  await student.goto('/#/lessons');
+  await student.goto(appUrl('/lessons'));
   await expect(student.getByText('Think in Pseudocode').first()).toBeVisible();
   await student.screenshot({ path: 'docs/screens/cloud-student.png', fullPage: false });
 
   // The teacher watches the class version while the student completes a block.
-  await page.goto('/#/settings');
+  await page.goto(appUrl('/settings'));
   await page.getByRole('button', { name: 'Cloud classroom' }).click();
   await expect(page.getByRole('heading', { name: className })).toBeVisible();
   const versionNode = page.locator('.cloud-facts > div').nth(2).locator('b');
   const versionBefore = Number(await versionNode.innerText());
 
-  await student.goto('/#/lesson/lesson-1');
+  await student.goto(appUrl('/lesson/lesson-1'));
   await expect(student.getByRole('heading', { name: 'Think in Pseudocode' })).toBeVisible();
   const firstBlock = student.locator('#block-l1-b1');
   await firstBlock.getByRole('button', { name: /Mark complete/ }).click();
@@ -76,6 +78,15 @@ test('teacher and student share a cloud classroom; teacher runs code natively', 
   await expect
     .poll(async () => Number(await versionNode.innerText()), { timeout: 20_000 })
     .toBeGreaterThan(versionBefore);
+
+  // The student submits a server-graded assignment through the cloud connection.
+  await student.goto(appUrl('/assignment/assignment-1'));
+  await expect(student.getByRole('heading', { name: 'Sum of Two Numbers' })).toBeVisible();
+  await student.getByLabel('Assignment solution').fill('START\nINPUT A\nINPUT B\nSUM = A + B\nPRINT SUM\nSTOP');
+  await student.getByTestId('run-assignment-tests').click();
+  await expect(student.locator('.toast', { hasText: 'All tests passed' })).toBeVisible({ timeout: 20_000 });
+  await student.getByTestId('submit-assignment').click();
+  await expect(student.locator('.submission-banner')).toContainText('Passed with 100%');
 
   // Teachers can create and switch between multiple classes.
   await page.getByLabel('New class name').fill(`${className} Two`);
@@ -100,6 +111,8 @@ test('teacher and student share a cloud classroom; teacher runs code natively', 
   await studentContext.close();
   expect(pageErrors).toEqual([]);
 });
+
+
 
 
 

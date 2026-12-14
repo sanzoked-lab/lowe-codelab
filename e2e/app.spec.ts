@@ -157,8 +157,10 @@ test.describe('smartboard', () => {
 
     await settle(page);
     await page.screenshot({ path: 'docs/screens/handwriting.png', fullPage: true });
-    await page.getByTestId('handwriting-insert').click();
+    await page.getByTestId('handwriting-fix-run').click();
     await expect(page.getByLabel('Program source')).toBeVisible();
+    await expect(page.locator('.repair-panel')).toBeVisible();
+    await expect(page.getByLabel('Program source')).toHaveValue(/PRINT L/);
   });
 });
 
@@ -200,6 +202,7 @@ test.describe('lessons and assignments', () => {
     await page.screenshot({ path: 'docs/screens/assignment-passed.png', fullPage: true });
   });
 });
+
 
 
 

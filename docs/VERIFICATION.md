@@ -1,4 +1,4 @@
-# Verification report — Lowe CodeLab 1.3.0
+# Verification report — Lowe CodeLab 1.4.0
 
 Date: 2026-12-14
 
@@ -25,12 +25,14 @@ This is the evidence behind the release: what was executed, on what stack, and w
 | Check | Command | Result |
 | --- | --- | --- |
 | Strict types | `npm run typecheck` | 0 errors |
-| Unit / engine suite | `npm test` | **279 tests passed**, 23 files, 0 failed |
-| Backend API suite | `npm run test:server` | **13 tests passed**, 0 failed |
+| Unit / engine suite | `npm test` | **288 tests passed**, 24 files, 0 failed |
+| Backend API suite | `npm run test:server` | **14 tests passed**, 0 failed |
 | Production static export | `npm run build` | Success, 4 static routes |
 | GitHub Pages base path | `GITHUB_PAGES=true npm run build` + static server | Success; assets resolve under `/lowe-codelab/` |
-| Browser suite — desktop, mobile, Firefox, WebKit | `npx playwright test` with `CLOUD_E2E_URL` | **23 passed**, 2 production-only checks skipped |
-| Cloud end-to-end | `npx playwright test e2e/cloud.spec.ts` | Teacher + student accounts, join code, shared lessons, real-time progress sync, multi-class create/switch, password change, native Python execution |
+| Browser suite — desktop, mobile, Firefox, WebKit | `npx playwright test` with `CLOUD_E2E_URL` | **24 passed**, 2 production-only checks skipped |
+| Cloud end-to-end | `npx playwright test e2e/cloud.spec.ts` | Teacher + student accounts, join code, shared lessons, real-time progress sync, multi-class create/switch, password change, native Python execution, server-graded assignment |
+| Hosted deployment | Playwright against `https://www.loweweb.com/codelab/` | Live static app, cloud registration/sync/native execution/grading, automatic repair, password change; Ollama live |
+| SmartBoard auto-repair | `npx playwright test e2e/repair.spec.ts` | Missing structure completed; colored lines; teacher/student hover notes |
 | Production Docker image | `docker build -f server/Dockerfile` + `docker run` | Built, started; static app, health, account registration, password revocation, Python execution and Ollama verified |
 | Accessibility | `npx playwright test e2e/a11y.spec.ts` | 5 pages, axe WCAG 2 A/AA: **0 serious/critical violations** |
 | Real classroom AI | server `/api/ai/chat` against Ollama | Response `CLASSROOM OK` in 2.55s |
@@ -51,7 +53,8 @@ This is the evidence behind the release: what was executed, on what stack, and w
 - AI engine, remote client, formula generation, curriculum packages
 - Every lesson code/flowchart example parses, executes with advertised output, and converts/compiles
 - Store progression: completion bonus, lesson-edit recalculation, no duplicate XP, API-key redaction
-- Backend: auth, class join codes, multi-class, workspace merge, SSE events, password revocation, account deletion, audit, AI-key stripping, execution limits
+- Backend: auth, class join codes, multi-class, workspace merge, SSE events, password revocation, account deletion, audit, AI-key stripping, execution limits, server-side grading
+- SmartBoard repair: structural completion, delimiter fixes, PRINT inference, safe value defaults, short student details
 
 ### What the browser suite covers
 
@@ -91,10 +94,11 @@ Screenshots are in [`docs/screens/`](screens/).
 | Flowcharts | Layout unit tests + visual builder round-trip + browser SVG render |
 | Flowchart → code | Builder unit tests (nested decisions, loops, execution) + browser handoff |
 | SmartBoard shapes | 15 unit tests + browser rectangle snap |
+| SmartBoard repair | 9 unit tests + browser teacher/student hover flow + live check |
 | Handwriting | 10 unit tests + browser `L` recognition and insert |
 | Formula Studio | 10 formula-engine tests + browser live-generation/handoff flow |
 | Lessons / quizzes / challenges | Seed content + browser flow + completion unit tests + examples compiled |
-| Assignments / grading | Grade unit tests + browser submission at 100% |
+| Assignments / grading | Grade unit tests + browser submission at 100% + server grading API and live cloud submission |
 | Accounts / classes / join codes | 13 backend tests + browser teacher/student registration |
 | Shared sync / permissions | Backend merge tests + browser shared lesson visibility |
 | Native execution | Python and C backend tests + browser server execution |
@@ -120,7 +124,7 @@ Screenshots are in [`docs/screens/`](screens/).
 - Handwriting is single-stroke, uppercase and not a full OCR/cursive engine.
 - The UI is English-only; the axe scan is automated, not a full manual WCAG audit.
 - Cloud is self-hosted. GitHub Pages hosts only the static app. A public Node host, HTTPS, custom domain DNS and app-store signing accounts are external resources.
-- Student progress/grades are client-reported; this is not a high-stakes assessment system.
+- Assignment submissions are server-graded when connected; XP/progress snapshots remain client-reported. This is not a high-stakes assessment system.
 - Sync is live over SSE with a polling fallback; multiple classes per teacher are supported.
 - Forgotten passwords still need an email/SMTP reset flow; password change requires the current password.
 - Flowcharts of `break`/`continue`/`return` are approximate.
@@ -131,8 +135,11 @@ Screenshots are in [`docs/screens/`](screens/).
 - Live static app: <https://sanzoked-lab.github.io/lowe-codelab/>
 - Frontend workflow: `.github/workflows/deploy.yml` (typecheck → tests → static export with `/lowe-codelab` → Pages)
 - CI: `.github/workflows/ci.yml` (client verify, Node 24 backend tests, Chromium/Firefox/WebKit browser tests)
+- Hosted: <https://www.loweweb.com/codelab/> (Caddy + Node 24 + Ollama); see [LOWEWEB.md](LOWEWEB.md)
 - Cloud: `npm run server`, `docker compose up --build -d`, or the GHCR image; see [server/README.md](../server/README.md) and [DEPLOYMENT.md](DEPLOYMENT.md)
 - Pilot/privacy: [PILOT.md](PILOT.md), [PRIVACY.md](PRIVACY.md)
+
+
 
 
 

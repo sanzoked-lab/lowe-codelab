@@ -22,6 +22,8 @@ import { LANGUAGE_LABELS } from '@/lib/lang/ast';
 import { SAMPLE_PROGRAMS, detectLanguage, parse } from '@/lib/lang';
 import { runProgram } from '@/lib/runtime/interpreter';
 import type { RunResult } from '@/lib/runtime/types';
+import type { RepairResult } from '@/lib/lang/repair';
+import { repairPseudocode } from '@/lib/lang/repair';
 import { buildFlowchart } from '@/lib/flowchart/build';
 import { actions, useAppData } from '@/lib/data/store';
 import { navigate } from '@/lib/router';
@@ -36,6 +38,7 @@ import { SmartBoard } from '@/components/SmartBoard';
 import { FormulaStudio } from '@/components/formula/FormulaStudio';
 import { FlowchartBuilder } from '@/components/flowchart/FlowchartBuilder';
 import { NativeRunner } from '@/components/lab/NativeRunner';
+import { RepairPanel } from '@/components/lab/RepairPanel';
 
 type SideTab = 'convert' | 'trace' | 'flow' | 'tutor';
 
@@ -69,6 +72,7 @@ export function LabScreen({ initialTab }: LabScreenProps) {
   const [result, setResult] = useState<RunResult | null>(null);
   const [running, setRunning] = useState(false);
   const [flowchartOpen, setFlowchartOpen] = useState(false);
+  const [repair, setRepair] = useState<RepairResult | null>(null);
   const [diagnostics, setDiagnostics] = useState<DiagnosticType[]>([]);
 
   const latest = useRef({ code, language, inputs });
@@ -120,12 +124,29 @@ export function LabScreen({ initialTab }: LabScreenProps) {
     setCode(data.workspace.drafts[next] ?? SAMPLE_PROGRAMS[next]);
     setResult(null);
     setDiagnostics([]);
+    setRepair(null);
   };
 
   const run = (openTrace = false, sourceOverride?: string, languageOverride?: Language) => {
     setRunning(true);
-    const source = sourceOverride ?? code;
+    let source = sourceOverride ?? code;
     const sourceLanguage = languageOverride ?? language;
+    let repairResult: RepairResult | null = null;
+
+    if (sourceLanguage === 'pseudocode') {
+      repairResult = repairPseudocode(source);
+      if (repairResult.changed) {
+        source = repairResult.code;
+        setCode(source);
+        actions.updateDraft('pseudocode', source);
+        setRepair(repairResult);
+      } else {
+        setRepair(null);
+      }
+    } else {
+      setRepair(null);
+    }
+
     const current = parse(source, sourceLanguage);
     const errors = current.diagnostics.filter((diagnostic) => diagnostic.severity === 'error');
     setDiagnostics(current.diagnostics);
@@ -134,7 +155,7 @@ export function LabScreen({ initialTab }: LabScreenProps) {
       setRunning(false);
       if (openTrace) setSideTab('trace');
       toast({
-        title: 'Fix the syntax first',
+        title: repairResult?.changed ? 'One more fix needed' : 'Fix the syntax first',
         message: diagnosticLabel(errors[0]),
         tone: 'error',
       });
@@ -157,28 +178,35 @@ export function LabScreen({ initialTab }: LabScreenProps) {
       });
     } else {
       toast({
-        title: 'Program finished',
-        message: `${execution.stepsExecuted} steps · ${execution.output.length} output line${
-          execution.output.length === 1 ? '' : 's'
-        }`,
+        title: repairResult?.changed ? 'Completed and ran' : 'Program finished',
+        message: repairResult?.changed
+          ? `${execution.stepsExecuted} steps · auto-fixed ${repairResult.edits.length} spot${repairResult.edits.length === 1 ? '' : 's'}`
+          : `${execution.stepsExecuted} steps · ${execution.output.length} output line${
+              execution.output.length === 1 ? '' : 's'
+            }`,
         tone: 'success',
       });
     }
   };
-
   const setStudioMode = (next: 'code' | 'board' | 'formula') => {
     setMode(next);
     navigate('lab', undefined, next === 'code' ? undefined : next);
   };
 
-  const insertFromBoard = (text: string) => {
+  const insertFromBoard = (text: string, runNow = false) => {
     const sample = SAMPLE_PROGRAMS[language].trim();
     const untouched = code.trim().length === 0 || code.trim() === sample;
     const next = untouched ? text : `${code.replace(/\s+$/, '')}\n${text}`;
     setCode(next);
+    setRepair(null);
     setResult(null);
     setDiagnostics([]);
     setStudioMode('code');
+    if (runNow) {
+      setLanguage('pseudocode');
+      actions.updateWorkspace({ language: 'pseudocode' });
+      run(false, next, 'pseudocode');
+    }
   };
 
   const useGeneratedProgram = (nextCode: string, visualise: boolean) => {
@@ -187,6 +215,7 @@ export function LabScreen({ initialTab }: LabScreenProps) {
     actions.updateWorkspace({ language: 'pseudocode' });
     setResult(null);
     setDiagnostics([]);
+    setRepair(null);
     setStudioMode('code');
     if (visualise) {
       run(true, nextCode, 'pseudocode');
@@ -197,6 +226,16 @@ export function LabScreen({ initialTab }: LabScreenProps) {
         tone: 'success',
       });
     }
+  };
+
+  const revertRepair = () => {
+    if (!repair) return;
+    setCode(repair.original);
+    setRepair(null);
+    setResult(null);
+    setDiagnostics([]);
+    actions.updateDraft('pseudocode', repair.original);
+    toast({ title: 'Auto-fix undone', tone: 'info' });
   };
 
   const detectedLabel = LANGUAGE_LABELS[detected];
@@ -309,7 +348,16 @@ export function LabScreen({ initialTab }: LabScreenProps) {
               </div>
 
               <div className="lab-editor-wrap">
-                <CodeEditor value={code} onChange={setCode} language={language} minHeight={360} ariaLabel="Program source" />
+                <CodeEditor
+                  value={code}
+                  onChange={(next) => {
+                    setCode(next);
+                    setRepair(null);
+                  }}
+                  language={language}
+                  minHeight={360}
+                  ariaLabel="Program source"
+                />
               </div>
 
               <div className="lab-actions">
@@ -324,6 +372,8 @@ export function LabScreen({ initialTab }: LabScreenProps) {
                   {code.split('\n').length} lines · {language}
                 </span>
               </div>
+
+              {repair ? <RepairPanel result={repair} role={data.role} onRevert={revertRepair} /> : null}
 
               <div className="input-strip">
                 <label htmlFor="program-input">Program input · one value per line</label>
@@ -487,6 +537,9 @@ export function LabScreen({ initialTab }: LabScreenProps) {
     </div>
   );
 }
+
+
+
 
 
 

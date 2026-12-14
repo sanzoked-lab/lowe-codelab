@@ -27,6 +27,8 @@ import { copyText, formatDate, formatShortDate } from '@/lib/utils';
 import type { Assignment, Submission } from '@/lib/data/types';
 import { parse } from '@/lib/lang';
 import { gradeProgram } from '@/lib/runtime/grade';
+import { gradeAssignmentOnServer } from '@/lib/cloud/client';
+import { useCloud } from '@/lib/cloud/store';
 import type { GradeResult } from '@/lib/runtime/types';
 import { CodeEditor } from '@/components/CodeEditor';
 import { CodeBlock } from '@/components/CodeBlock';
@@ -37,6 +39,7 @@ import { useToast } from '@/components/ui/Toast';
 
 export function AssignmentScreen({ assignmentId }: { assignmentId: string }) {
   const data = useAppData();
+  const cloud = useCloud();
   const toast = useToast();
   const assignment = data.assignments.find((entry) => entry.id === assignmentId) ?? null;
   const isTeacher = data.role === 'teacher';
@@ -396,6 +399,7 @@ function StudentAssignment({
   attempts: Submission[];
 }) {
   const data = useAppData();
+  const cloud = useCloud();
   const toast = useToast();
   const [code, setCode] = useState(() => {
     const latest = attempts[0];
@@ -450,7 +454,7 @@ function StudentAssignment({
     });
   };
 
-  const submit = () => {
+  const submit = async () => {
     setParseError(null);
     const parsed = parse(code, assignment.language);
     const errors = parsed.diagnostics.filter((diagnostic) => diagnostic.severity === 'error');
@@ -458,7 +462,18 @@ function StudentAssignment({
       setParseError(`Line ${errors[0].line}: ${errors[0].message}`);
       return;
     }
-    const result = gradeProgram(parsed.program, assignment.tests);
+    let result = gradeProgram(parsed.program, assignment.tests);
+    if (cloud.status === 'connected' && cloud.session) {
+      try {
+        result = await gradeAssignmentOnServer(cloud.session, assignment.id, code);
+      } catch {
+        toast({
+          title: 'Server grading unavailable',
+          message: 'Graded in this browser instead.',
+          tone: 'info',
+        });
+      }
+    }
     setGraded(result);
     actions.submitAssignment({
       assignmentId: assignment.id,
@@ -667,5 +682,6 @@ function StudentAssignment({
     </div>
   );
 }
+
 
 

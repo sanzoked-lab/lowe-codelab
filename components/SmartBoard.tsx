@@ -17,7 +17,7 @@ import { DEFAULT_GLYPH_TEMPLATES, recognizeHandwriting, recognizeShapes } from '
 import { useToast } from '@/components/ui/Toast';
 
 interface SmartBoardProps {
-  onInsert: (text: string) => void;
+  onInsert: (text: string, runNow?: boolean) => void;
 }
 
 const INK = '#8db4ff';
@@ -139,13 +139,15 @@ export function SmartBoard({ onInsert }: SmartBoardProps) {
     }
   };
 
-  const insert = (value: string) => {
+  const insert = (value: string, runNow = false) => {
     if (!value.trim()) {
       toast({ title: 'Nothing to insert', tone: 'info' });
       return;
     }
-    onInsert(value);
-    toast({ title: 'Sent to the editor', message: 'Your handwriting is now code.', tone: 'success' });
+    onInsert(value, runNow);
+    if (!runNow) {
+      toast({ title: 'Sent to the editor', message: 'Your handwriting is now code.', tone: 'success' });
+    }
   };
 
   const recognizedLabel = useMemo(() => {
@@ -486,15 +488,28 @@ export function SmartBoard({ onInsert }: SmartBoardProps) {
                     Reset text
                   </button>
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm btn-block"
-                  style={{ marginTop: 10 }}
-                  data-testid="handwriting-insert" onClick={() => insert(text)}
-                  disabled={!text.trim()}
-                >
-                  <ArrowUpRight size={13} /> Insert into editor
-                </button>
+                <div className="row" style={{ gap: 6, marginTop: 10 }}>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    style={{ flex: 1 }}
+                    data-testid="handwriting-insert"
+                    onClick={() => insert(text)}
+                    disabled={!text.trim()}
+                  >
+                    <ArrowUpRight size={13} /> Insert
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    style={{ flex: 1 }}
+                    data-testid="handwriting-fix-run"
+                    onClick={() => insert(text, true)}
+                    disabled={!text.trim()}
+                  >
+                    <Wand2 size={13} /> Fix &amp; run
+                  </button>
+                </div>
                 <p className="tiny" style={{ marginTop: 8 }}>
                   Tips: use CAPITAL letters, draw large, and lift the pen between characters. Add
                   punctuation with the symbol glyphs.
@@ -523,6 +538,7 @@ export function SmartBoard({ onInsert }: SmartBoardProps) {
     </div>
   );
 }
+
 
 
 

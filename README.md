@@ -4,7 +4,7 @@
 
 Built as a mobile-first web app with **Next.js 16 · React 19 · TypeScript**, static-exported and offline-first, with an optional self-hosted cloud classroom. Light and dark themes.
 
-[Live demo](https://sanzoked-lab.github.io/lowe-codelab/) · [Source](https://github.com/sanzoked-lab/lowe-codelab) · [Report an issue](https://github.com/sanzoked-lab/lowe-codelab/issues)
+**Live classroom:** [www.loweweb.com/codelab](https://www.loweweb.com/codelab/) · **Static mirror:** [sanzoked-lab.github.io/lowe-codelab](https://sanzoked-lab.github.io/lowe-codelab/) · [Source](https://github.com/sanzoked-lab/lowe-codelab) · [Report an issue](https://github.com/sanzoked-lab/lowe-codelab/issues)
 
 ![Lowe CodeLab dashboard](docs/screens/dashboard-dark.png)
 
@@ -18,9 +18,10 @@ Built as a mobile-first web app with **Next.js 16 · React 19 · TypeScript**, s
 | **Formula Studio** | Write a formula and an increment; generate a complete loop program with execution output, variables, iteration details, step-by-step explanation and one-click handoff to the Code Lab |
 | **Cloud classroom** | Optional self-hosted backend: real accounts, multiple classes, join codes, real-time SSE sync, password changes/revocation, account deletion, audit log, server-side native execution and managed AI |
 | **Native execution** | Compile and run C, C++ and Python on the classroom server with timeouts and output limits; the browser stays on the safe interpreter by default |
+| **Server-side grading** | When connected, assignment submissions are graded on the classroom server from the class's stored tests; the browser still gives instant local feedback |
 | **Account security** | Password change, sign-out-everywhere, account deletion, revoked sessions, login rate limits; teachers create and switch between multiple classes |
 | **Student Lab** | Interactive lesson player, quizzes with explanations, coding challenges with hints and tests, assignments, XP, streaks, progress charts |
-| **SmartBoard** | Pen/eraser, shape recognition with geometric correction (line, arrow, rectangle, ellipse, diamond, triangle), single-stroke handwriting recognition, handwriting → code |
+| **SmartBoard** | Pen/eraser, shape recognition with geometric correction, single-stroke handwriting recognition, handwriting → code, **automatic pseudocode repair** (missing structure, THEN/DO, brackets, quotes, PRINT and value defaults) with colored corrections and hover notes |
 | **Conversion Engine** | Pseudocode ⇄ Python ⇄ C ⇄ C++, with line-anchored diagnostics for anything that cannot be translated safely |
 | **Logic Visualizer** | Executes the program in a safe interpreter and shows every step: current line, variables (with change animation), call stack, output, playback controls |
 | **Flowcharts** | Build a diagram from input/output/process/decision/while steps, or generate one live from code; both produce executable pseudocode |
@@ -50,6 +51,10 @@ Built as a mobile-first web app with **Next.js 16 · React 19 · TypeScript**, s
 | Flowchart builder | Cloud classroom |
 | --- | --- |
 | ![Flowchart builder](docs/screens/flowchart-builder.png) | ![Cloud classroom student](docs/screens/cloud-student.png) |
+
+| SmartBoard auto-repair | Cloud classes |
+| --- | --- |
+| ![Auto-repair](docs/screens/repair-teacher.png) | ![Cloud classes](docs/screens/cloud-classes.png) |
 
 | Classroom | Settings |
 | --- | --- |
@@ -133,6 +138,7 @@ components/
   FlowchartView.tsx      SVG flowchart rendering + zoom
 lib/
   lang/                  lexers/parsers → shared AST → generators
+  lang/repair.ts         SmartBoard pseudocode auto-repair + short hover explanations
   formula/               formula + increment → complete loop program + execution details
   runtime/               interpreter, trace capture, grading
   flowchart/             AST → laid-out flowchart graph; flowchart builder → pseudocode
@@ -143,7 +149,8 @@ lib/
   data/                  seed data, localStorage store, selectors
   router.ts              hash router (static-export friendly)
 server/
-  app.mjs                Node HTTP API, SQLite, auth, workspace merge, execution, AI proxy
+  app.mjs                Node HTTP API, SQLite, auth, workspace merge, execution, grading, AI proxy
+  generated/grader.mjs   bundled pseudocode grader for server-side assignment marking
   server.mjs             CLI entry
   test/                  node:test API suite
 public/
@@ -242,17 +249,18 @@ docker run -p 4310:4310 -v lowe-data:/app/server/data \
   ghcr.io/sanzoked-lab/lowe-codelab:latest
 ```
 
-Set `AUTH_SECRET`, `AI_BASE_URL`, `AI_MODEL` and `CORS_ORIGINS` in `.env`. The image builds the frontend, installs Python/gcc/g++, persists SQLite in a volume, and serves everything on port 4310. See [server/README.md](server/README.md), [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), [docs/PILOT.md](docs/PILOT.md) and [docs/PRIVACY.md](docs/PRIVACY.md).
+Set `AUTH_SECRET`, `AI_BASE_URL`, `AI_MODEL` and `CORS_ORIGINS` in `.env`. The image builds the frontend, installs Python/gcc/g++, persists SQLite in a volume, and serves everything on port 4310. See [server/README.md](server/README.md), [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), [docs/LOWEWEB.md](docs/LOWEWEB.md), [docs/PILOT.md](docs/PILOT.md) and [docs/PRIVACY.md](docs/PRIVACY.md).
 
 GitHub Actions publishes the image to GHCR on `main` and version tags. The Docker image was built and run locally; accounts, static app, Python, C and Ollama were verified inside the container.
 
 ## Testing and verification
 
-- **Vitest** covers parsers, generators, round-trips, the interpreter and trace semantics, grading, flowcharts, flowchart authoring, shape recognition, handwriting, the AI engine, formula generation, curriculum packages, remote config, and end-to-end engine smoke tests — **279 tests across 23 files**.
-- **Backend** — **13 `node:test` API tests** cover health, auth, duplicate accounts, token checks, teacher/student join codes, multiple classes, workspace permissions and merge behavior, SSE live updates, password revocation, account deletion, audit entries, AI-key stripping, Python and C execution, request limits, static serving and CORS.
+- **Vitest** covers parsers, generators, round-trips, the interpreter and trace semantics, grading, flowcharts, flowchart authoring, shape recognition, handwriting, the AI engine, formula generation, curriculum packages, remote config, and end-to-end engine smoke tests — **288 tests across 24 files**.
+- **Backend** — **14 `node:test` API tests** cover health, auth, duplicate accounts, token checks, teacher/student join codes, multiple classes, workspace permissions and merge behavior, SSE live updates, password revocation, account deletion, audit entries, AI-key stripping, Python and C execution, server-side assignment grading, request limits, static serving and CORS.
 - **Real compilers** — generated C (`gcc -std=c11`) and C++ (`g++ -std=c++17`) are compiled and executed; generated Python runs under `python`. Tests skip gracefully if a tool is absent.
-- **Playwright** exercises dashboard, theme, roles, command palette, running/visualising/converting code, flowcharts, SmartBoard shape + handwriting, Formula Studio, the visual flowchart builder, lesson quiz, assignment submission, teacher authoring, roster changes, settings, cloud registration/join/real-time sync/native execution/multi-class/password change, mobile layouts, Firefox and WebKit — **23 browser checks** when the cloud E2E server is configured, plus **2 production-only checks** (static export and offline reload).
+- **Playwright** exercises dashboard, theme, roles, command palette, running/visualising/converting code, flowcharts, SmartBoard shape + handwriting + automatic code repair, Formula Studio, the visual flowchart builder, lesson quiz, assignment submission, teacher authoring, roster changes, settings, cloud registration/join/real-time sync/native execution/multi-class/password change, mobile layouts, Firefox and WebKit — **24 browser checks** when the cloud E2E server is configured, plus **2 production-only checks** (static export and offline reload).
 - **Docker** — production image built, started, and verified for static serving, registration, Python, C and Ollama; Compose configuration validated.
+- **Hosted** — live at [www.loweweb.com/codelab](https://www.loweweb.com/codelab/) behind Caddy with real Ollama; live Playwright checks passed for registration, sync, native execution, password changes, automatic repair and server-graded assignments.
 - **Accessibility** — axe-core WCAG 2 A/AA scan on five key pages with zero serious/critical violations; keyboard focus trapping in dialogs and a skip link.
 - **Dependency audit** — `npm audit --omit=dev` reports 0 vulnerabilities on the shipped stack (Next 16.5.1 / React 19).
 - Run the client with `npm run verify`, the backend with `npm run test:server`, and browsers with `npm run test:e2e`.
@@ -264,16 +272,16 @@ GitHub Actions publishes the image to GHCR on `main` and version tags. The Docke
 - Handwriting recognition is single-stroke and case-insensitive (uppercase templates). Multi-stroke cursive OCR is not implemented.
 - Flowcharts of `break`/`continue`/`return` are approximate.
 - Cloud sync is real-time over SSE with a polling fallback; the UI supports multiple classes and switching. Password changes and “sign out everywhere” revoke old sessions; forgotten passwords still need an email/SMTP reset flow.
-- Student grades/progress are client-reported; do not use this build as a high-stakes assessment system without server-side grading authority.
+- Assignment submissions are graded on the classroom server when connected, but XP/progress snapshots are still reported by the browser. Do not use this build as a high-stakes assessment system.
 - The UI is English-only. The printed lesson layout is print-ready, but there is no LMS/Common Cartridge importer.
-- GitHub Pages hosts the static app only. Cloud requires a Node host with persistent disk; a custom domain and app-store wrappers require accounts/DNS and signing credentials that are not part of this repository.
+- The hosted cloud runs at loweweb.com/codelab. GitHub Pages hosts a static mirror only; app-store wrappers still need developer accounts and signing certificates.
 - The AI tutor is a teaching aid. Always run the code and the tests.
 
 ## Roadmap
 
 - Multi-stroke handwriting and cursive/symbol OCR
 - French/localised UI and full manual WCAG audit
-- Email-based password reset (SMTP) and server-side grading authority
+- Email-based password reset (SMTP) and server-side XP/progress authority
 - LMS/Common Cartridge import and richer PDF worksheets
 - Capacitor/App Store and Play Store wrappers (requires signing accounts and native SDKs)
 
@@ -284,6 +292,10 @@ See [docs/VERIFICATION.md](docs/VERIFICATION.md) for the exact commands, test co
 ## License
 
 MIT © 2026 Lowe Tekam. See [LICENSE](LICENSE).
+
+
+
+
 
 
 

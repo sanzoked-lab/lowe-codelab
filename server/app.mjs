@@ -6,6 +6,7 @@ import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
+import { gradeProgram as gradeGrader, parse as parseGrader } from './generated/grader.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MAX_BODY = 2 * 1024 * 1024;
@@ -200,6 +201,12 @@ function mergeStudentWorkspace(serverData, incoming, user) {
     currentStudentId: uid,
     role: 'student',
   };
+}
+
+function normalizeOutputLines(lines) {
+  const normalized = lines.map((line) => line.replace(/\\s+$/, ''));
+  while (normalized.length > 0 && normalized[normalized.length - 1] === '') normalized.pop();
+  return normalized;
 }
 
 function sanitizeWorkspace(data) {
@@ -671,7 +678,7 @@ export function createApp(options = {}) {
 
     if (pathname === '/api/auth/register' && method === 'POST') {
       const ip = req.socket.remoteAddress ?? 'unknown';
-      consumeRate(`register:${ip}`, 10, 60 * 60_000);
+      consumeRate(`register:${ip}`, 100, 60 * 60_000);
       const body = await readJson(req);
       const email = isEmail(body.email) ? normalizeEmail(body.email) : null;
       const name = str(body.name, 2, 60);
@@ -749,7 +756,7 @@ export function createApp(options = {}) {
       const email = isEmail(body.email) ? normalizeEmail(body.email) : null;
       const password = typeof body.password === 'string' ? body.password : '';
       if (!email || !password) throw new HttpError(400, 'Email and password are required.');
-      consumeRate(`login:${email}:${ip}`, 10, 5 * 60_000);
+      consumeRate(`login:${email}:${ip}`, 20, 5 * 60_000);
       const user = statements.userByEmail.get(email);
       if (!user || !verifyPassword(password, user.password_salt, user.password_hash)) {
         throw new HttpError(401, 'Email or password is incorrect.', 'invalid_credentials');
@@ -1003,6 +1010,89 @@ export function createApp(options = {}) {
       }
     }
 
+    const gradeMatch = pathname.match(/^\/api\/classes\/([^/]+)\/assignments\/([^/]+)\/grade$/);
+    if (gradeMatch && method === 'POST') {
+      checkRate(user.id, 'grade', 30, 60_000);
+      const classId = decodeURIComponent(gradeMatch[1]);
+      const assignmentId = decodeURIComponent(gradeMatch[2]);
+      requireClass(user, classId);
+      const workspace = loadWorkspace(classId);
+      const data = workspace.data;
+      const assignment = Array.isArray(data?.assignments)
+        ? data.assignments.find((entry) => entry.id === assignmentId)
+        : null;
+      if (!assignment) throw new HttpError(404, 'Assignment not found in this classroom.');
+      const tests = Array.isArray(assignment.tests) ? assignment.tests : [];
+      if (tests.length === 0) throw new HttpError(400, 'This assignment has no tests.');
+      const body = await readJson(req);
+      if (typeof body.code !== 'string' || body.code.length === 0) throw new HttpError(400, 'Code is required.');
+      if (body.code.length > MAX_CODE) throw new HttpError(413, 'Code exceeds the 100 KB limit.');
+      const language = assignment.language;
+      if (!['pseudocode', 'python', 'c', 'cpp'].includes(language)) {
+        throw new HttpError(400, 'Unsupported assignment language.');
+      }
+
+      let outcomes = [];
+      let maxScore = 100;
+      if (language === 'pseudocode') {
+        const parsed = parseGrader(body.code, 'pseudocode');
+        const errors = parsed.diagnostics.filter((entry) => entry.severity === 'error');
+        if (errors.length > 0) {
+          outcomes = [
+            {
+              testId: 'syntax',
+              name: 'Syntax',
+              passed: false,
+              expected: [],
+              actual: [],
+              message: `Line ${errors[0].line}: ${errors[0].message}`,
+            },
+          ];
+          maxScore = 0;
+        } else {
+          const result = gradeGrader(parsed.program, tests);
+          outcomes = result.outcomes;
+          maxScore = result.score;
+        }
+      } else {
+        for (const test of tests) {
+          const expected = normalizeOutputLines(Array.isArray(test.expectedOutput) ? test.expectedOutput : []);
+          const execution = executeCode(language, body.code, Array.isArray(test.inputs) ? test.inputs.join('\n') : '');
+          const actual = normalizeOutputLines(execution.stdout ? execution.stdout.split('\n') : []);
+          let message = null;
+          if (!execution.ok) {
+            message = `Compile/run error: ${(execution.stderr || 'the program did not finish').trim().slice(0, 500)}`;
+          } else if (test.expectedVariables && Object.keys(test.expectedVariables).length > 0) {
+            message = 'Variable checks are not available for native programs. Use pseudocode for variable tests.';
+          } else if (JSON.stringify(expected) !== JSON.stringify(actual)) {
+            message = `Expected output ${JSON.stringify(expected)} but got ${JSON.stringify(actual)}.`;
+          }
+          outcomes.push({
+            testId: test.id,
+            name: test.name,
+            passed: message === null,
+            expected,
+            actual,
+            message: message ?? 'Passed',
+          });
+        }
+        const passedCount = outcomes.filter((entry) => entry.passed).length;
+        maxScore = outcomes.length > 0 ? Math.round((100 * passedCount) / outcomes.length) : 0;
+      }
+
+      const passed = outcomes.length > 0 && outcomes.every((entry) => entry.passed);
+      audit(classId, user.id, 'assignment.grade', assignmentId);
+      json(res, 200, {
+        passed,
+        score: maxScore,
+        outcomes,
+        mode: 'server',
+        language,
+        gradedAt: new Date().toISOString(),
+      });
+      return;
+    }
+
     if (pathname === '/api/execute' && method === 'POST') {
       checkRate(user.id, 'execute', 20, 60_000);
       const body = await readJson(req);
@@ -1107,6 +1197,9 @@ export function createApp(options = {}) {
     },
   };
 }
+
+
+
 
 
 
