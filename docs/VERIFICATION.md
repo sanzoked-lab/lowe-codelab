@@ -30,7 +30,8 @@ This is the evidence behind the release: what was executed, on what stack, and w
 | Production static export | `npm run build` | Success, 4 static routes |
 | GitHub Pages base path | `GITHUB_PAGES=true npm run build` + static server | Success; assets resolve under `/lowe-codelab/` |
 | Browser suite — desktop, mobile, Firefox, WebKit | `npx playwright test` with `CLOUD_E2E_URL` | **23 passed**, 2 production-only checks skipped |
-| Cloud end-to-end | `npx playwright test e2e/cloud.spec.ts` | Teacher + student accounts, join code, shared lessons, real-time progress sync, multi-class create/switch, password change, native Python execution |\n| Production Docker image | `docker build -f server/Dockerfile` + `docker run` | Built, started; static app, health, account registration, password revocation, Python execution and Ollama verified |
+| Cloud end-to-end | `npx playwright test e2e/cloud.spec.ts` | Teacher + student accounts, join code, shared lessons, real-time progress sync, multi-class create/switch, password change, native Python execution |
+| Production Docker image | `docker build -f server/Dockerfile` + `docker run` | Built, started; static app, health, account registration, password revocation, Python execution and Ollama verified |
 | Accessibility | `npx playwright test e2e/a11y.spec.ts` | 5 pages, axe WCAG 2 A/AA: **0 serious/critical violations** |
 | Real classroom AI | server `/api/ai/chat` against Ollama | Response `CLASSROOM OK` in 2.55s |
 | Static-export browser test | `PLAYWRIGHT_BASE_URL=… npx playwright test e2e/static.spec.ts` | Passed |
@@ -49,7 +50,8 @@ This is the evidence behind the release: what was executed, on what stack, and w
 - Shape recognition and `$1` handwriting, custom templates, confidence monotonicity
 - AI engine, remote client, formula generation, curriculum packages
 - Every lesson code/flowchart example parses, executes with advertised output, and converts/compiles
-- Store progression: completion bonus, lesson-edit recalculation, no duplicate XP, API-key redaction\n- Backend: auth, class join codes, multi-class, workspace merge, SSE events, password revocation, account deletion, audit, AI-key stripping, execution limits
+- Store progression: completion bonus, lesson-edit recalculation, no duplicate XP, API-key redaction
+- Backend: auth, class join codes, multi-class, workspace merge, SSE events, password revocation, account deletion, audit, AI-key stripping, execution limits
 
 ### What the browser suite covers
 
@@ -93,15 +95,20 @@ Screenshots are in [`docs/screens/`](screens/).
 | Formula Studio | 10 formula-engine tests + browser live-generation/handoff flow |
 | Lessons / quizzes / challenges | Seed content + browser flow + completion unit tests + examples compiled |
 | Assignments / grading | Grade unit tests + browser submission at 100% |
-| Accounts / classes / join codes | 10 backend tests + browser teacher/student registration |
+| Accounts / classes / join codes | 13 backend tests + browser teacher/student registration |
 | Shared sync / permissions | Backend merge tests + browser shared lesson visibility |
 | Native execution | Python and C backend tests + browser server execution |
-| Classroom AI | Mock-provider backend test + real Ollama request + browser path |\n| Real-time sync | SSE backend test + browser teacher/student live progress check |\n| Multi-class | Backend create/list test + browser create/switch flow |\n| Account security | Backend password revocation, logout-all and deletion tests + browser password-change flow |\n| Audit log | Backend teacher audit endpoint test |\n| Docker / GHCR | Image built and run; GHCR workflow publishes multi-arch image |
+| Classroom AI | Mock-provider backend test + real Ollama request + browser path |
+| Real-time sync | SSE backend test + browser teacher/student live progress check |
+| Multi-class | Backend create/list test + browser create/switch flow |
+| Account security | Backend password revocation, logout-all and deletion tests + browser password-change flow |
+| Audit log | Backend teacher audit endpoint test |
+| Docker / GHCR | Image built and run; GHCR workflow publishes multi-arch image |
 | Curriculum packages | 5 unit tests + export/import UI |
 | Print / PDF | Print stylesheet + lesson Print button |
 | Accessibility | 5 axe scans + focus-trapped dialogs + skip link |
 | Cross-browser | Firefox and WebKit Playwright projects |
-| Cloud security | AI key stripped client/server; scrypt; bearer tokens; rate limits |
+| Cloud security | AI key stripped client/server; scrypt; bearer tokens with revocation; login/execute/AI rate limits; audit log |
 | Offline / PWA | Service worker + real offline reload |
 | Themes / responsiveness | Browser light/dark + mobile overflow checks |
 | Dependency audit | 0 production vulnerabilities |
@@ -114,7 +121,8 @@ Screenshots are in [`docs/screens/`](screens/).
 - The UI is English-only; the axe scan is automated, not a full manual WCAG audit.
 - Cloud is self-hosted. GitHub Pages hosts only the static app. A public Node host, HTTPS, custom domain DNS and app-store signing accounts are external resources.
 - Student progress/grades are client-reported; this is not a high-stakes assessment system.
-- Sync is live over SSE with a polling fallback; multiple classes per teacher are supported.\n- Forgotten passwords still need an email/SMTP reset flow; password change requires the current password.
+- Sync is live over SSE with a polling fallback; multiple classes per teacher are supported.
+- Forgotten passwords still need an email/SMTP reset flow; password change requires the current password.
 - Flowcharts of `break`/`continue`/`return` are approximate.
 
 ## Deployment
@@ -123,5 +131,8 @@ Screenshots are in [`docs/screens/`](screens/).
 - Live static app: <https://sanzoked-lab.github.io/lowe-codelab/>
 - Frontend workflow: `.github/workflows/deploy.yml` (typecheck → tests → static export with `/lowe-codelab` → Pages)
 - CI: `.github/workflows/ci.yml` (client verify, Node 24 backend tests, Chromium/Firefox/WebKit browser tests)
-- Cloud: `npm run server`, `docker compose up --build -d`, or the GHCR image; see [server/README.md](../server/README.md) and [DEPLOYMENT.md](DEPLOYMENT.md)\n- Pilot/privacy: [PILOT.md](PILOT.md), [PRIVACY.md](PRIVACY.md)
+- Cloud: `npm run server`, `docker compose up --build -d`, or the GHCR image; see [server/README.md](../server/README.md) and [DEPLOYMENT.md](DEPLOYMENT.md)
+- Pilot/privacy: [PILOT.md](PILOT.md), [PRIVACY.md](PRIVACY.md)
+
+
 
