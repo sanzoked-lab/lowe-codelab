@@ -507,7 +507,7 @@ export function SmartBoard({ onInsert }: SmartBoardProps) {
                     onClick={() => insert(text, true)}
                     disabled={!text.trim()}
                   >
-                    <Wand2 size={13} /> Fix &amp; run
+                    <Wand2 size={13} /> Repair &amp; Run
                   </button>
                 </div>
                 <p className="tiny" style={{ marginTop: 8 }}>
@@ -538,6 +538,7 @@ export function SmartBoard({ onInsert }: SmartBoardProps) {
     </div>
   );
 }
+
 
 
 

@@ -13,6 +13,7 @@ import {
   Sigma,
   Sparkles,
   TriangleAlert,
+  Wand2,
   Workflow,
 } from 'lucide-react';
 import type { Language } from '@/lib/lang/ast';
@@ -23,7 +24,7 @@ import { SAMPLE_PROGRAMS, detectLanguage, parse } from '@/lib/lang';
 import { runProgram } from '@/lib/runtime/interpreter';
 import type { RunResult } from '@/lib/runtime/types';
 import type { RepairResult } from '@/lib/lang/repair';
-import { repairPseudocode } from '@/lib/lang/repair';
+import { repairProgram } from '@/lib/lang/repair';
 import { buildFlowchart } from '@/lib/flowchart/build';
 import { actions, useAppData } from '@/lib/data/store';
 import { navigate } from '@/lib/router';
@@ -133,18 +134,16 @@ export function LabScreen({ initialTab }: LabScreenProps) {
     const sourceLanguage = languageOverride ?? language;
     let repairResult: RepairResult | null = null;
 
-    if (sourceLanguage === 'pseudocode') {
-      repairResult = repairPseudocode(source);
+    {
+      repairResult = repairProgram(source, sourceLanguage);
       if (repairResult.changed) {
         source = repairResult.code;
         setCode(source);
-        actions.updateDraft('pseudocode', source);
+        actions.updateDraft(sourceLanguage, source);
         setRepair(repairResult);
       } else {
         setRepair(null);
       }
-    } else {
-      setRepair(null);
     }
 
     const current = parse(source, sourceLanguage);
@@ -234,7 +233,7 @@ export function LabScreen({ initialTab }: LabScreenProps) {
     setRepair(null);
     setResult(null);
     setDiagnostics([]);
-    actions.updateDraft('pseudocode', repair.original);
+    actions.updateDraft(repair.language, repair.original);
     toast({ title: 'Auto-fix undone', tone: 'info' });
   };
 
@@ -366,6 +365,16 @@ export function LabScreen({ initialTab }: LabScreenProps) {
                 </button>
                 <button type="button" className="btn" data-testid="visualise-program" onClick={() => run(true)} disabled={running}>
                   <Gauge size={15} /> Visualise
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  data-testid="repair-program"
+                  onClick={() => run(false)}
+                  disabled={running}
+                  title="Complete missing format and logic, then run the repaired program"
+                >
+                  <Wand2 size={15} /> Repair &amp; Run
                 </button>
                 <NativeRunner code={code} language={language} stdin={inputs} />
                 <span className="tiny">

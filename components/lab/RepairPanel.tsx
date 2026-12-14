@@ -29,7 +29,7 @@ export function RepairPanel({ result, role, onRevert }: RepairPanelProps) {
           <b>
             <Wand2 size={14} />{' '}
             {role === 'teacher'
-              ? `Auto-completed ${count} section${count === 1 ? '' : 's'}`
+              ? `Repaired format & logic in ${count} section${count === 1 ? '' : 's'}`
               : `I fixed ${count} section${count === 1 ? '' : 's'}`}
           </b>
           <span>
@@ -69,7 +69,7 @@ export function RepairPanel({ result, role, onRevert }: RepairPanelProps) {
                 {edit ? MARK[edit.kind] : ''} {index + 1}
               </span>
               <code>
-                {highlightLine(line, 'pseudocode').map((token, tokenIndex) => (
+                {highlightLine(line, result.language).map((token, tokenIndex) => (
                   <span key={tokenIndex} className={`tok-${token.type}`}>
                     {token.text}
                   </span>

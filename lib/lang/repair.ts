@@ -1,4 +1,6 @@
-import type { Diagnostic, Expr, Program, Statement } from './ast';
+import type { Diagnostic, Expr, Language, Program, Statement } from './ast';
+import { parseC } from './parse-c';
+import { parsePython } from './parse-python';
 import { parsePseudocode } from './parse-pseudocode';
 
 export type RepairKind = 'completed' | 'corrected' | 'initialized';
@@ -14,6 +16,7 @@ export interface RepairEdit {
 }
 
 export interface RepairResult {
+  language: Language;
   ok: boolean;
   changed: boolean;
   original: string;
@@ -395,6 +398,7 @@ export function repairPseudocode(source: string): RepairResult {
 
   if (!original.trim()) {
     return {
+      language: 'pseudocode',
       ok: originalErrors === 0,
       changed: false,
       original,
@@ -503,6 +507,7 @@ export function repairPseudocode(source: string): RepairResult {
   // Refuse to make a program worse.
   if (finalErrors > originalErrors) {
     return {
+      language: 'pseudocode',
       ok: originalErrors === 0,
       changed: false,
       original,
@@ -520,6 +525,7 @@ export function repairPseudocode(source: string): RepairResult {
   });
 
   return {
+    language: 'pseudocode',
     ok: finalErrors === 0,
     changed: finalCode !== original,
     original,
@@ -530,4 +536,543 @@ export function repairPseudocode(source: string): RepairResult {
   };
 }
 
+
+
+
+/* ------------------------------------------------------------------ */
+/* Python / C / C++ repair                                             */
+/* ------------------------------------------------------------------ */
+
+function splitLanguageComment(line: string, mode: 'python' | 'c'): { code: string; comment: string } {
+  let quote: string | null = null;
+  let escaped = false;
+  for (let index = 0; index < line.length; index += 1) {
+    const char = line[index];
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (char === '\\') escaped = true;
+      else if (char === quote) quote = null;
+      continue;
+    }
+    if (char === '"' || char === "'") {
+      quote = char;
+      continue;
+    }
+    if (mode === 'python' && char === '#') {
+      return { code: line.slice(0, index), comment: line.slice(index) };
+    }
+    if (mode === 'c' && char === '/' && line[index + 1] === '/') {
+      return { code: line.slice(0, index), comment: line.slice(index) };
+    }
+    if (mode === 'c' && char === '/' && line[index + 1] === '*') {
+      return { code: line.slice(0, index), comment: line.slice(index) };
+    }
+  }
+  return { code: line, comment: '' };
+}
+
+function hasTopLevelColon(code: string): boolean {
+  let quote: string | null = null;
+  let escaped = false;
+  let depth = 0;
+  for (let index = 0; index < code.length; index += 1) {
+    const char = code[index];
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (char === '\\') escaped = true;
+      else if (char === quote) quote = null;
+      continue;
+    }
+    if (char === '"' || char === "'") quote = char;
+    else if (char === '(' || char === '[' || char === '{') depth += 1;
+    else if (char === ')' || char === ']' || char === '}') depth -= 1;
+    else if (char === ':' && depth === 0) return true;
+  }
+  return false;
+}
+
+const PYTHON_KEYWORDS = new Set([
+  'False',
+  'None',
+  'True',
+  'and',
+  'as',
+  'assert',
+  'async',
+  'await',
+  'break',
+  'class',
+  'continue',
+  'def',
+  'del',
+  'elif',
+  'else',
+  'except',
+  'finally',
+  'for',
+  'from',
+  'global',
+  'if',
+  'import',
+  'in',
+  'is',
+  'lambda',
+  'nonlocal',
+  'not',
+  'or',
+  'pass',
+  'raise',
+  'return',
+  'try',
+  'while',
+  'with',
+  'yield',
+]);
+const PYTHON_BLOCK = /^(if|elif|else|for|while|def|class|try|except|finally|with|match|case)\b/;
+
+function fixPythonLine(line: string, meta: RepairMeta[]): string {
+  const { code, comment } = splitLanguageComment(line, 'python');
+  if (!code.trim()) return line;
+  const fixed = fixDelimiters(code);
+  meta.push(...fixed.fixes);
+  let text = fixed.code;
+  const trimmed = text.trim();
+  if (PYTHON_BLOCK.test(trimmed) && !hasTopLevelColon(trimmed)) {
+    text = `${text.replace(/\s+$/, '')}:`;
+    meta.push({
+      kind: 'corrected',
+      message: 'Added the missing colon.',
+      detail: 'A Python block starts with a colon. Next time end if/for/while/def headers with :.',
+    });
+  }
+  const codePart = splitLanguageComment(text, 'python').code.trim();
+  const first = codePart.match(/^([A-Za-z_]\w*)/)?.[1] ?? '';
+  const isAssignment =
+    /^[A-Za-z_]\w*\s*(?:\[[^\]]*\])?\s*(?:=|\+=|-=|\*=|%=|:=)/.test(codePart) ||
+    codePart.includes('/=') ||
+    codePart.includes('//=') ||
+    /^[A-Za-z_]\w*\s*,\s*[A-Za-z_]\w*\s*=/.test(codePart);
+  const isCall = /^[A-Za-z_]\w*\s*\(/.test(codePart);
+  const looksLikeValue =
+    /^[A-Za-z_]\w*(?:\s*\[[^\]]*\])?$/.test(codePart) ||
+    /^[A-Za-z_]\w*(?:\s*[+\-*/%])+\s*[^=]+$/.test(codePart) ||
+    /^["'\d(]/.test(codePart);
+  if (
+    codePart &&
+    !isAssignment &&
+    !isCall &&
+    !PYTHON_KEYWORDS.has(first) &&
+    !codePart.startsWith('@') &&
+    looksLikeValue
+  ) {
+    text = `print(${codePart})${comment ? ' ' : ''}`;
+  }
+  return `${text}${comment}`;
+}
+
+function repairPython(source: string): RepairResult {
+  const original = source.replace(/\r\n/g, '\n');
+  const originalParsed = parsePython(original);
+  const originalErrors = originalParsed.diagnostics.filter((entry) => entry.severity === 'error').length;
+  if (!original.trim()) {
+    return {
+      language: 'python',
+      ok: originalErrors === 0,
+      changed: false,
+      original,
+      code: original,
+      edits: [],
+      diagnostics: originalParsed.diagnostics,
+      originalDiagnostics: originalParsed.diagnostics,
+    };
+  }
+
+  const inputLines = original.split('\n');
+  const work: WorkLine[] = inputLines.map((text) => ({ text, meta: [] }));
+  for (const line of work) {
+    line.text = fixPythonLine(line.text, line.meta);
+  }
+
+  const hasIndentedCode = inputLines.some(
+    (line) => line.trim().length > 0 && !line.trim().startsWith('#') && /^\s+/.test(line),
+  );
+
+  let out = work;
+  if (!hasIndentedCode) {
+    const rebuilt: WorkLine[] = [];
+    let level = 0;
+    for (const line of work) {
+      const { code, comment } = splitLanguageComment(line.text, 'python');
+      const trimmedCode = code.trim();
+      if (!trimmedCode) {
+        rebuilt.push(line);
+        continue;
+      }
+      if (/^(elif|else|except|finally|case)\b/.test(trimmedCode)) level = Math.max(0, level - 1);
+      const indent = '    '.repeat(level);
+      const changedIndent = line.text !== `${indent}${trimmedCode}${comment ? (comment.startsWith('#') ? ' ' : '') : ''}${comment}`;
+      const meta = [...line.meta];
+      if (level > 0 || changedIndent) {
+        meta.push({
+          kind: 'corrected',
+          message: 'Indented this line into its block.',
+          detail: 'Python uses indentation for blocks. I placed this line inside its header; keep four spaces per level next time.',
+        });
+      }
+      const rebuiltLine: WorkLine = {
+        text: `${indent}${trimmedCode}${comment ? ' ' : ''}${comment}`,
+        meta,
+      };
+      rebuilt.push(rebuiltLine);
+      const opens = PYTHON_BLOCK.test(trimmedCode) && hasTopLevelColon(trimmedCode);
+      if (opens) level += 1;
+    }
+    out = [];
+    for (let index = 0; index < rebuilt.length; index += 1) {
+      const line = rebuilt[index];
+      out.push(line);
+      const { code } = splitLanguageComment(line.text, 'python');
+      const trimmed = code.trim();
+      if (!(PYTHON_BLOCK.test(trimmed) && hasTopLevelColon(trimmed))) continue;
+      const indent = line.text.match(/^ */)?.[0].length ?? 0;
+      let next = index + 1;
+      while (next < rebuilt.length && !rebuilt[next].text.trim()) next += 1;
+      const nextIndent = next < rebuilt.length ? rebuilt[next].text.match(/^ */)?.[0].length ?? 0 : -1;
+      if (nextIndent <= indent) {
+        out.push({
+          text: `${' '.repeat(indent + 4)}pass`,
+          meta: [
+            {
+              kind: 'corrected',
+              message: 'Added pass to an empty block.',
+              detail: 'Python blocks cannot be empty. I added pass so the block is valid; replace it with real work when ready.',
+            },
+          ],
+        });
+      }
+    }
+  }
+
+  let provisional = out.map((line) => line.text).join('\n');
+  let parsed = parsePython(provisional);
+  if (parsed.diagnostics.filter((entry) => entry.severity === 'error').length === 0) {
+    const missing = missingVariables(parsed.program);
+    if (missing.length > 0) {
+      const defaults: WorkLine[] = missing.map((name) => ({
+        text: `${name} = 0`,
+        meta: [
+          {
+            kind: 'initialized',
+            message: `Set ${name} = 0 because it had no value yet.`,
+            detail: `${name} was used before it had a value. I set ${name} = 0 so it can run; if it should come from the user, use input() or assign it first.`,
+          },
+        ],
+      }));
+      out = [...defaults, ...out];
+    }
+  }
+
+  const finalCode = out.map((line) => line.text).join('\n');
+  const finalParsed = parsePython(finalCode);
+  const finalErrors = finalParsed.diagnostics.filter((entry) => entry.severity === 'error').length;
+  if (finalErrors > originalErrors) {
+    return {
+      language: 'python',
+      ok: originalErrors === 0,
+      changed: false,
+      original,
+      code: original,
+      edits: [],
+      diagnostics: originalParsed.diagnostics,
+      originalDiagnostics: originalParsed.diagnostics,
+    };
+  }
+  const edits: RepairEdit[] = [];
+  out.forEach((line, index) => {
+    const meta = joinMeta(line.meta);
+    if (meta) edits.push({ line: index + 1, ...meta });
+  });
+  return {
+    language: 'python',
+    ok: finalErrors === 0,
+    changed: finalCode !== original,
+    original,
+    code: finalCode,
+    edits,
+    diagnostics: finalParsed.diagnostics,
+    originalDiagnostics: originalParsed.diagnostics,
+  };
+}
+
+function countBraces(code: string): number {
+  let opens = 0;
+  let closes = 0;
+  let quote: string | null = null;
+  let escaped = false;
+  for (let index = 0; index < code.length; index += 1) {
+    const char = code[index];
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (char === '\\') escaped = true;
+      else if (char === quote) quote = null;
+      continue;
+    }
+    if (char === '"' || char === "'") quote = char;
+    else if (char === '{') opens += 1;
+    else if (char === '}') closes += 1;
+  }
+  return opens - closes;
+}
+
+function addMissingInclude(lines: WorkLine[], language: 'c' | 'cpp', source: string): void {
+  const includes = lines.map((line) => line.text).join('\n');
+  const needed: Array<{ name: string; detail: string }> = [];
+  if (language === 'c') {
+    if (/\b(printf|scanf|puts|getchar|putchar|fgets)\b/.test(source) && !includes.includes('<stdio.h>')) {
+      needed.push({ name: '#include <stdio.h>', detail: 'printf/scanf need stdio.h.' });
+    }
+    if (/\b(malloc|free|exit|atoi)\b/.test(source) && !includes.includes('<stdlib.h>')) {
+      needed.push({ name: '#include <stdlib.h>', detail: 'malloc/free/exit need stdlib.h.' });
+    }
+    if (/\b(strlen|strcpy|strcmp|strncpy)\b/.test(source) && !includes.includes('<string.h>')) {
+      needed.push({ name: '#include <string.h>', detail: 'C string functions need string.h.' });
+    }
+  } else {
+    if (/\b(cout|cin|cerr|endl)\b/.test(source) && !includes.includes('<iostream>')) {
+      needed.push({ name: '#include <iostream>', detail: 'cin/cout need iostream.' });
+    }
+    if (/\b(printf|scanf)\b/.test(source) && !includes.includes('<cstdio>') && !includes.includes('<stdio.h>')) {
+      needed.push({ name: '#include <cstdio>', detail: 'printf/scanf need cstdio.' });
+    }
+    if (/\bstring\b/.test(source) && !includes.includes('<string>')) {
+      needed.push({ name: '#include <string>', detail: 'std::string needs the string header.' });
+    }
+  }
+  if (needed.length === 0) return;
+  const additions: WorkLine[] = needed.map((entry) => ({
+    text: entry.name,
+    meta: [
+      {
+        kind: 'completed',
+        message: `Added ${entry.name.replace('#include ', '')}.`,
+        detail: `I added the header because ${entry.detail}`,
+      },
+    ],
+  }));
+  lines.unshift(...additions);
+}
+
+function repairC(source: string, language: 'c' | 'cpp'): RepairResult {
+  const original = source.replace(/\r\n/g, '\n');
+  const originalParsed = parseC(original, language);
+  const originalErrors = originalParsed.diagnostics.filter((entry) => entry.severity === 'error').length;
+  if (!original.trim()) {
+    return {
+      language,
+      ok: originalErrors === 0,
+      changed: false,
+      original,
+      code: original,
+      edits: [],
+      diagnostics: originalParsed.diagnostics,
+      originalDiagnostics: originalParsed.diagnostics,
+    };
+  }
+
+  let work: WorkLine[] = original.split('\n').map((text) => ({ text, meta: [] }));
+  const hasMain = /\bmain\s*\(/.test(original);
+  const hasFunction = work.some(
+    (line) =>
+      /^\s*(?:int|void|double|float|char|long|short|unsigned|signed|bool|std::\w+)\s+\w+\s*\([^;]*\)\s*\{/.test(line.text) &&
+      !/\bmain\s*\(/.test(line.text),
+  );
+
+  if (language === 'cpp') {
+    for (const line of work) {
+      const next = line.text.replace(/(?<!::)\b(cout|cin|cerr|endl)\b/g, 'std::$1');
+      if (next !== line.text) {
+        line.text = next;
+        line.meta.push({
+          kind: 'corrected',
+          message: 'Added std:: for the C++ stream.',
+          detail: 'C++ streams live in std. Write std::cout or std::cin inside main.',
+        });
+      }
+    }
+  }
+
+  addMissingInclude(work, language, original);
+
+  if (!hasMain) {
+    if (hasFunction) {
+      work.push({
+        text: language === 'cpp' ? 'int main() {' : 'int main(void) {',
+        meta: [
+          {
+            kind: 'completed',
+            message: 'Added a main entry point.',
+            detail: 'C/C++ programs need main. I added an entry point; call your helper functions from it.',
+          },
+        ],
+      });
+      work.push({ text: '  return 0;', meta: [] });
+      work.push({ text: '}', meta: [] });
+    } else {
+      const includes = work.filter((line) => line.text.trim().startsWith('#include'));
+      const body = work.filter((line) => !line.text.trim().startsWith('#include'));
+      const wrapperHeader = language === 'cpp' ? 'int main() {' : 'int main(void) {';
+      work = [
+        ...includes,
+        {
+          text: wrapperHeader,
+          meta: [
+            {
+              kind: 'completed',
+              message: 'Added a main function.',
+              detail: 'C/C++ programs start at main. I wrapped your statements in one so they can run.',
+            },
+          ],
+        },
+        ...body,
+        {
+          text: '  return 0;',
+          meta: [
+            {
+              kind: 'completed',
+              message: 'Added return 0 to end main.',
+              detail: 'main should return 0 when it finishes successfully. Add return 0; at the end next time.',
+            },
+          ],
+        },
+        { text: '}', meta: [] },
+      ];
+    }
+  }
+
+  for (let index = 0; index < work.length; index += 1) {
+    const parts = splitLanguageComment(work[index].text, 'c');
+    if (!parts.code.trim()) continue;
+    const fixed = fixDelimiters(parts.code);
+    work[index].text = `${fixed.code}${parts.comment}`;
+    work[index].meta.push(...fixed.fixes);
+  }
+
+  const bodyLines = work;
+  for (let index = 0; index < bodyLines.length; index += 1) {
+    const parts = splitLanguageComment(bodyLines[index].text, 'c');
+    const code = parts.code.trim();
+    if (!code) continue;
+    let next = index + 1;
+    while (next < bodyLines.length && !splitLanguageComment(bodyLines[next].text, 'c').code.trim()) next += 1;
+    const nextCode = next < bodyLines.length ? splitLanguageComment(bodyLines[next].text, 'c').code.trim() : '';
+    const control = /^(if|for|while|switch|else)\b/.test(code);
+    const endsBlockOpener = code.endsWith(')') && control;
+    const skip =
+      code.startsWith('#') ||
+      code.startsWith('//') ||
+      code.startsWith('/*') ||
+      code.startsWith('*') ||
+      /^(else|do)\\b/.test(code) ||
+      code.endsWith(';') ||
+      code.endsWith('{') ||
+      code.endsWith('}') ||
+      code.endsWith(':') ||
+      code.endsWith(',') ||
+      code.endsWith('\\') ||
+      endsBlockOpener ||
+      (code.endsWith(')') && nextCode.startsWith('{')) ||
+      /^(case|default)\b/.test(code);
+    if (!skip) {
+      bodyLines[index].text = `${bodyLines[index].text.replace(/\s+$/, '')};`;
+      bodyLines[index].meta.push({
+        kind: 'corrected',
+        message: 'Added the missing semicolon.',
+        detail: 'C/C++ statements end with ;. Add one at the end of every declaration, assignment and function call.',
+      });
+    }
+  }
+
+  let balance = bodyLines.reduce((sum, line) => sum + countBraces(splitLanguageComment(line.text, 'c').code), 0);
+  while (balance > 0) {
+    bodyLines.push({
+      text: '}',
+      meta: [
+        {
+          kind: 'completed',
+          message: 'Added a closing brace.',
+          detail: 'A block was left open. Every { needs a matching } on its own line.',
+        },
+      ],
+    });
+    balance -= 1;
+  }
+
+  const formatted: WorkLine[] = [];
+  let depth = 0;
+  for (const line of bodyLines) {
+    const parts = splitLanguageComment(line.text, 'c');
+    const code = parts.code.trim();
+    if (!code) {
+      formatted.push({ text: '', meta: [] });
+      continue;
+    }
+    if (code.startsWith('#')) {
+      formatted.push({ text: code, meta: line.meta });
+      continue;
+    }
+    if (code.startsWith('}')) depth = Math.max(0, depth - 1);
+    const indent = '  '.repeat(depth);
+    const newText = `${indent}${code}${parts.comment ? ` ${parts.comment}` : ''}`;
+    const meta = [...line.meta];
+    if (newText !== line.text && line.text.trim() !== code) {
+      meta.push({
+        kind: 'corrected',
+        message: 'Reformatted the indentation.',
+        detail: 'I aligned this line with its block. Two spaces per brace level is easy to read.',
+      });
+    }
+    formatted.push({ text: newText, meta });
+    const net = countBraces(parts.code);
+    if (net > 0) depth += net;
+    else if (net < 0) depth = Math.max(0, depth + net);
+  }
+
+  const finalCode = formatted.map((line) => line.text).join('\n');
+  const finalParsed = parseC(finalCode, language);
+  const finalErrors = finalParsed.diagnostics.filter((entry) => entry.severity === 'error').length;
+  if (finalErrors > originalErrors) {
+    return {
+      language,
+      ok: originalErrors === 0,
+      changed: false,
+      original,
+      code: original,
+      edits: [],
+      diagnostics: originalParsed.diagnostics,
+      originalDiagnostics: originalParsed.diagnostics,
+    };
+  }
+  const edits: RepairEdit[] = [];
+  formatted.forEach((line, index) => {
+    const meta = joinMeta(line.meta);
+    if (meta) edits.push({ line: index + 1, ...meta });
+  });
+  return {
+    language,
+    ok: finalErrors === 0,
+    changed: finalCode !== original,
+    original,
+    code: finalCode,
+    edits,
+    diagnostics: finalParsed.diagnostics,
+    originalDiagnostics: originalParsed.diagnostics,
+  };
+}
+
+/** Repair any of the supported languages. */
+export function repairProgram(source: string, language: Language): RepairResult {
+  if (language === 'python') return repairPython(source);
+  if (language === 'c' || language === 'cpp') return repairC(source, language);
+  return repairPseudocode(source);
+}
 

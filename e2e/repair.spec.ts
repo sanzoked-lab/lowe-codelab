@@ -12,7 +12,7 @@ test('teacher and student see automatic pseudocode repairs with hover notes', as
 
   await expect(panel).toBeVisible();
   await expect(editor).toHaveValue(/ENDIF/);
-  await expect(panel).toContainText('Auto-completed');
+  await expect(panel).toContainText('Repaired format & logic');
 
   const completed = panel.locator('.repair-line').filter({ hasText: 'ENDIF' }).first();
   await expect(completed).toHaveClass(/completed/);
@@ -35,4 +35,24 @@ test('teacher and student see automatic pseudocode repairs with hover notes', as
   await expect(studentLine.locator('.repair-tip')).toContainText('Every IF needs its own ENDIF');
 });
 
+
+
+test('the explicit Repair & Run button repairs Python and C too', async ({ page }) => {
+  const base = (process.env.PLAYWRIGHT_BASE_URL ?? '').replace(/\/?$/, '/') || '/';
+  await page.goto(`${base}#/lab`);
+
+  await page.getByLabel('Source language').selectOption('python');
+  await page.getByLabel('Program source').fill('x = 4\nif x > 0:\nprint("yes")');
+  await page.getByTestId('repair-program').click();
+  await expect(page.locator('.repair-panel')).toContainText('Repaired format & logic');
+  await expect(page.getByLabel('Program source')).toHaveValue(/    print\("yes"\)/);
+  await expect(page.locator('.output-console')).toContainText('yes');
+
+  await page.getByLabel('Source language').selectOption('c');
+  await page.getByLabel('Program source').fill('printf("hi");');
+  await page.getByTestId('repair-program').click();
+  await expect(page.getByLabel('Program source')).toHaveValue(/int main\(void\)/);
+  await expect(page.locator('.repair-panel')).toBeVisible();
+  await expect(page.locator('.output-console')).toContainText('hi');
+});
 
