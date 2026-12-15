@@ -22,6 +22,7 @@ import type { Diagnostic as DiagnosticType } from '@/lib/lang/ast';
 import { LANGUAGE_LABELS } from '@/lib/lang/ast';
 import { SAMPLE_PROGRAMS, detectLanguage, parse } from '@/lib/lang';
 import { runProgram } from '@/lib/runtime/interpreter';
+import { programNeedsInput } from '@/lib/runtime/needs-input';
 import type { RunResult } from '@/lib/runtime/types';
 import type { RepairResult } from '@/lib/lang/repair';
 import { repairProgram } from '@/lib/lang/repair';
@@ -116,6 +117,7 @@ export function LabScreen({ initialTab }: LabScreenProps) {
   const flowErrors = parsed.diagnostics.filter((diagnostic) => diagnostic.severity === 'error');
   const chart = useMemo(() => buildFlowchart(parsed.program), [parsed.program]);
   const detected = useMemo(() => detectLanguage(code), [code]);
+  const needsInput = useMemo(() => programNeedsInput(parsed.program), [parsed.program]);
 
   const switchLanguage = (next: Language) => {
     if (next === language) return;
@@ -384,16 +386,18 @@ export function LabScreen({ initialTab }: LabScreenProps) {
 
               {repair ? <RepairPanel result={repair} role={data.role} onRevert={revertRepair} /> : null}
 
-              <div className="input-strip">
-                <label htmlFor="program-input">Program input · one value per line</label>
-                <textarea
-                  id="program-input"
-                  value={inputs}
-                  onChange={(event) => setInputs(event.target.value)}
-                  spellCheck={false}
-                  placeholder={'4\n7'}
-                />
-              </div>
+              {needsInput ? (
+                <div className="input-strip">
+                  <label htmlFor="program-input">Program input · one value per line</label>
+                  <textarea
+                    id="program-input"
+                    value={inputs}
+                    onChange={(event) => setInputs(event.target.value)}
+                    spellCheck={false}
+                    placeholder={'4\n7'}
+                  />
+                </div>
+              ) : null}
             </div>
 
             <div className="workbench">
@@ -546,6 +550,7 @@ export function LabScreen({ initialTab }: LabScreenProps) {
     </div>
   );
 }
+
 
 
 

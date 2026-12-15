@@ -255,10 +255,10 @@ GitHub Actions publishes the image to GHCR on `main` and version tags. The Docke
 
 ## Testing and verification
 
-- **Vitest** covers parsers, generators, round-trips, the interpreter and trace semantics, grading, flowcharts, flowchart authoring, shape recognition, handwriting, the AI engine, formula generation, curriculum packages, remote config, and end-to-end engine smoke tests — **299 tests across 25 files**.
+- **Vitest** covers parsers, generators, round-trips, the interpreter and trace semantics, grading, flowcharts, flowchart authoring, shape recognition, handwriting, the AI engine, formula generation, curriculum packages, remote config, and end-to-end engine smoke tests — **304 tests across 26 files**.
 - **Backend** — **14 `node:test` API tests** cover health, auth, duplicate accounts, token checks, teacher/student join codes, multiple classes, workspace permissions and merge behavior, SSE live updates, password revocation, account deletion, audit entries, AI-key stripping, Python and C execution, server-side assignment grading, request limits, static serving and CORS.
 - **Real compilers** — generated C (`gcc -std=c11`) and C++ (`g++ -std=c++17`) are compiled and executed; generated Python runs under `python`. Tests skip gracefully if a tool is absent.
-- **Playwright** exercises dashboard, theme, roles, command palette, running/visualising/converting code, flowcharts, SmartBoard shape + handwriting + automatic code repair across pseudocode, Python, C and C++, Formula Studio, the visual flowchart builder, lesson quiz, assignment submission, teacher authoring, roster changes, settings, cloud registration/join/real-time sync/native execution/multi-class/password change, mobile layouts, Firefox and WebKit — **26 browser checks** when the cloud E2E server is configured, plus **2 production-only checks** (static export and offline reload).
+- **Playwright** exercises dashboard, theme, roles, command palette, running/visualising/converting code, flowcharts, SmartBoard shape + handwriting + automatic code repair across pseudocode, Python, C and C++, Formula Studio, the visual flowchart builder, lesson quiz, assignment submission, teacher authoring, roster changes, settings, cloud registration/join/real-time sync/native execution/multi-class/password change, mobile layouts, Firefox and WebKit — **27 browser checks** when the cloud E2E server is configured, plus **2 production-only checks** (static export and offline reload).
 - **Docker** — production image built, started, and verified for static serving, registration, Python, C and Ollama; Compose configuration validated.
 - **Hosted** — live at [www.loweweb.com/codelab](https://www.loweweb.com/codelab/) behind Caddy with real Ollama; live Playwright checks passed for registration, sync, native execution, password changes, automatic repair and server-graded assignments.
 - **Accessibility** — axe-core WCAG 2 A/AA scan on five key pages with zero serious/critical violations; keyboard focus trapping in dialogs and a skip link.
@@ -292,6 +292,7 @@ See [docs/VERIFICATION.md](docs/VERIFICATION.md) for the exact commands, test co
 ## License
 
 MIT © 2026 Lowe Tekam. See [LICENSE](LICENSE).
+
 
 
 

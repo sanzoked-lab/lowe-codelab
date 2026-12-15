@@ -1,6 +1,6 @@
 {
   "name": "lowe-codelab",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "private": true,
   "description": "Lowe CodeLab — an intelligent visual programming classroom for teachers and students.",
   "scripts": {
