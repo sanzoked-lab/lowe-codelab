@@ -246,9 +246,9 @@ export function LessonScreen({ lessonId }: { lessonId: string }) {
               <svg width="86" height="86" viewBox="0 0 86 86" aria-hidden="true">
                 <defs>
                   <linearGradient id="ringGradient" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0" stopColor="#5b8cff" />
-                    <stop offset="0.6" stopColor="#a78bfa" />
-                    <stop offset="1" stopColor="#22d3ee" />
+                    <stop offset="0" stopColor="#e8625b" />
+                    <stop offset="0.6" stopColor="#d93649" />
+                    <stop offset="1" stopColor="#efbd89" />
                   </linearGradient>
                 </defs>
                 <circle className="ring-track" cx="43" cy="43" r="35" fill="none" strokeWidth="7" />
@@ -795,4 +795,5 @@ function ChallengeBlock({
     </div>
   );
 }
+
 

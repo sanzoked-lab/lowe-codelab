@@ -61,7 +61,7 @@ export function CodeBlock({
                 data-line={index + 1}
               >
                 {lineNumbers ? (
-                  <span style={{ display: 'inline-block', width: 22, color: '#4c5a7d', userSelect: 'none' }}>
+                  <span style={{ display: 'inline-block', width: 22, color: 'var(--code-muted)', userSelect: 'none' }}>
                     {index + 1}
                   </span>
                 ) : null}

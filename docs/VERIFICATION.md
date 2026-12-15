@@ -1,4 +1,4 @@
-# Verification report — Lowe CodeLab 1.6.1
+# Verification report — Lowe CodeLab 1.7.0
 
 Date: 2026-12-14
 
@@ -36,6 +36,7 @@ This is the evidence behind the release: what was executed, on what stack, and w
 | SmartBoard auto-repair | `npx playwright test e2e/repair.spec.ts` | Pseudocode structure completion; colored lines; teacher/student hover notes; explicit Repair & Run button for Python and C |
 | Production Docker image | `docker build -f server/Dockerfile` + `docker run` | Built, started; static app, health, account registration, password revocation, Python execution and Ollama verified |
 | Accessibility | `npx playwright test e2e/a11y.spec.ts` | 5 pages, axe WCAG 2 A/AA: **0 serious/critical violations** |
+| Lowe Campus theme | Light/dark screenshots + axe scan | Cream paper, brick-red seal, gold, jade, warm maroon ink, Nunito; matching logo/icon/PWA colors; 0 serious/critical violations |
 | Real classroom AI | server `/api/ai/chat` against Ollama | Response `CLASSROOM OK` in 2.55s |
 | Static-export browser test | `PLAYWRIGHT_BASE_URL=… npx playwright test e2e/static.spec.ts` | Passed |
 | Offline PWA test | `PLAYWRIGHT_BASE_URL=… npx playwright test e2e/offline.spec.ts` | Passed (real offline reload) |
@@ -139,6 +140,8 @@ Screenshots are in [`docs/screens/`](screens/).
 - Hosted: <https://www.loweweb.com/codelab/> (Caddy + Node 24 + Ollama); see [LOWEWEB.md](LOWEWEB.md)
 - Cloud: `npm run server`, `docker compose up --build -d`, or the GHCR image; see [server/README.md](../server/README.md) and [DEPLOYMENT.md](DEPLOYMENT.md)
 - Pilot/privacy: [PILOT.md](PILOT.md), [PRIVACY.md](PRIVACY.md)
+
+
 
 
 

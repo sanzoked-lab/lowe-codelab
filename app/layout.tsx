@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import '@fontsource-variable/manrope';
+import '@fontsource-variable/nunito';
 import '@fontsource-variable/jetbrains-mono';
 import './globals.css';
 
@@ -41,8 +41,8 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
   colorScheme: 'dark light',
   themeColor: [
-    { media: '(prefers-color-scheme: dark)', color: '#05070e' },
-    { media: '(prefers-color-scheme: light)', color: '#f2f5fc' },
+    { media: '(prefers-color-scheme: dark)', color: '#190e13' },
+    { media: '(prefers-color-scheme: light)', color: '#fff3e8' },
   ],
 };
 
@@ -73,3 +73,4 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     </html>
   );
 }
+

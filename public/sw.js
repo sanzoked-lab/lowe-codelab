@@ -1,5 +1,5 @@
 /* Lowe CodeLab service worker — network-first shell, cache-first assets. */
-const VERSION = 'lowe-codelab-v1';
+const VERSION = 'lowe-codelab-v2';
 const SCOPE = self.registration.scope;
 const CORE = [`${SCOPE}`, `${SCOPE}manifest.webmanifest`, `${SCOPE}icon.svg`];
 
@@ -76,3 +76,4 @@ self.addEventListener('fetch', (event) => {
     ),
   );
 });
+

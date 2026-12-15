@@ -20,7 +20,7 @@ interface SmartBoardProps {
   onInsert: (text: string, runNow?: boolean) => void;
 }
 
-const INK = '#8db4ff';
+const INK = '#f3c5b8';
 
 function shapePoints(shape: RecognizedShape): string {
   return shape.points.map((point) => `${point.x},${point.y}`).join(' ');
@@ -326,7 +326,7 @@ export function SmartBoard({ onInsert }: SmartBoardProps) {
                           y1={shape.from.y}
                           x2={shape.to.x}
                           y2={shape.to.y}
-                          stroke="#22d3ee"
+                          stroke="#efbd89"
                           strokeWidth={2.6}
                           strokeLinecap="round"
                           markerEnd={shape.kind === 'arrow' ? 'url(#board-arrow)' : undefined}
@@ -338,8 +338,8 @@ export function SmartBoard({ onInsert }: SmartBoardProps) {
                     <polygon
                       key={`clean-${index}`}
                       points={shapePoints(shape)}
-                      fill="rgba(91,140,255,0.12)"
-                      stroke="#5b8cff"
+                      fill="rgba(217,54,73,0.16)"
+                      stroke="#ef8d84"
                       strokeWidth={2.2}
                       strokeLinejoin="round"
                     />
@@ -349,7 +349,7 @@ export function SmartBoard({ onInsert }: SmartBoardProps) {
 
             <defs>
               <marker id="board-arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
-                <path d="M0,0 L9,4.5 L0,9 z" fill="#22d3ee" />
+                <path d="M0,0 L9,4.5 L0,9 z" fill="#efbd89" />
               </marker>
             </defs>
           </svg>
@@ -538,6 +538,7 @@ export function SmartBoard({ onInsert }: SmartBoardProps) {
     </div>
   );
 }
+
 
 
 

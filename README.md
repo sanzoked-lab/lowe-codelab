@@ -15,6 +15,7 @@ Built as a mobile-first web app with **Next.js 16 · React 19 · TypeScript**, s
 | Area | What it does |
 | --- | --- |
 | **Teacher Studio** | SmartBoard canvas, lesson builder with six block types, assignment builder with auto-grading tests, roster, join code, announcements, class analytics |
+| **Lowe Campus theme** | Cream paper, brick-red seal, gold and jade accents, warm maroon ink and Nunito, with matching logo, PWA colors and full light/dark modes |
 | **Formula Studio** | Write a formula and an increment; generate a complete loop program with execution output, variables, iteration details, step-by-step explanation and one-click handoff to the Code Lab |
 | **Cloud classroom** | Optional self-hosted backend: real accounts, multiple classes, join codes, real-time SSE sync, password changes/revocation, account deletion, audit log, server-side native execution and managed AI |
 | **Native execution** | Compile and run C, C++ and Python on the classroom server with timeouts and output limits; the browser stays on the safe interpreter by default |
@@ -27,7 +28,7 @@ Built as a mobile-first web app with **Next.js 16 · React 19 · TypeScript**, s
 | **Flowcharts** | Build a diagram from input/output/process/decision/while steps, or generate one live from code; both produce executable pseudocode |
 | **AI Tutor** | On-device explanation, static review, Socratic hints and quizzes. Optional direct OpenAI-compatible model, or a server-managed classroom model |
 | **Curriculum packages** | Export lessons and assignments as a portable JSON package, import them as drafts, and print/save any lesson as a PDF |
-| **Premium UI** | Navy / electric blue / violet / cyan design system, fluid typography, motion, glass surfaces, responsive down to small phones, light + dark themes |
+| **Premium UI** | Lowe Campus cream / brick-red / gold / jade design system with Nunito, matching logo and PWA colors, fluid typography, motion, glass surfaces and responsive light + dark themes |
 | **Installable & offline** | PWA manifest + service worker: the app shell and assets load offline after one visit; data stays in the browser until you opt into a cloud classroom |
 
 ## Screenshots
@@ -292,6 +293,7 @@ See [docs/VERIFICATION.md](docs/VERIFICATION.md) for the exact commands, test co
 ## License
 
 MIT © 2026 Lowe Tekam. See [LICENSE](LICENSE).
+
 
 
 

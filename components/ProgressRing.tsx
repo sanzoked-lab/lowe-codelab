@@ -20,9 +20,9 @@ export function ProgressRing({ value, size = 116, label, caption }: ProgressRing
       <svg width={size} height={size} viewBox="0 0 120 120" aria-hidden="true">
         <defs>
           <linearGradient id={`ring-${id}`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#5b8cff" />
-            <stop offset="0.6" stopColor="#a78bfa" />
-            <stop offset="1" stopColor="#22d3ee" />
+            <stop offset="0" stopColor="#e8625b" />
+            <stop offset="0.6" stopColor="#d93649" />
+            <stop offset="1" stopColor="#efbd89" />
           </linearGradient>
         </defs>
         <circle className="ring-track" cx="60" cy="60" r={radius} fill="none" strokeWidth="9" />
@@ -45,3 +45,4 @@ export function ProgressRing({ value, size = 116, label, caption }: ProgressRing
     </div>
   );
 }
+
