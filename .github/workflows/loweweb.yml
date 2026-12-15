@@ -1,0 +1,44 @@
+name: Deploy to loweweb
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Build and deploy /codelab
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Build for /codelab
+        run: npm run build
+        env:
+          LOWE_BASE_PATH: /codelab
+      - name: Pack app and server
+        run: |
+          tar -czf codelab-deploy.tar.gz out server/app.mjs server/server.mjs server/backup.mjs server/README.md server/generated/grader.mjs package.json
+      - name: Configure SSH
+        env:
+          LOWEWEB_SSH_KEY: ${{ secrets.LOWEWEB_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$LOWEWEB_SSH_KEY" | tr -d '\r' > ~/.ssh/loweweb
+          chmod 600 ~/.ssh/loweweb
+          ssh-keyscan -H 43.133.7.34 >> ~/.ssh/known_hosts
+      - name: Upload and restart
+        run: |
+          scp -i ~/.ssh/loweweb codelab-deploy.tar.gz ubuntu@43.133.7.34:/tmp/codelab-deploy.tar.gz
+          ssh -i ~/.ssh/loweweb ubuntu@43.133.7.34 'cd /srv/lowe-codelab && tar -xzf /tmp/codelab-deploy.tar.gz && sudo systemctl restart lowe-codelab'
+      - name: Verify health
+        run: |
+          sleep 2
+          curl -fsS https://www.loweweb.com/codelab/api/health

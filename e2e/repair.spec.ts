@@ -56,3 +56,14 @@ test('the explicit Repair & Run button repairs Python and C too', async ({ page 
   await expect(page.locator('.output-console')).toContainText('hi');
 });
 
+
+test('repairs the reported FOR loop with PRINT i++ and runs it', async ({ page }) => {
+  const base = (process.env.PLAYWRIGHT_BASE_URL ?? '').replace(/\/?$/, '/') || '/';
+  await page.goto(`${base}#/lab`);
+  await page.getByLabel('Program source').fill('START\nfor i=0 to 30 DO\nPRINT i++\nprint  i\nENDFOR\nSTOP');
+  await page.getByTestId('run-program').click();
+  await expect(page.locator('.repair-panel')).toContainText('FOR loop already increments');
+  await expect(page.getByLabel('Program source')).not.toHaveValue(/i\+\+/);
+  await expect(page.locator('.output-console')).toContainText('0');
+  await expect(page.locator('.output-console')).toContainText('30');
+});

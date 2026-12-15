@@ -80,6 +80,38 @@ describe('pseudocode repair', () => {
     expect(execution.output).toEqual(['4']);
   });
 
+  it('fixes the reported FOR loop with PRINT i++', () => {
+    const source = 'START\nfor i=0 to 30 DO\nPRINT i++\nprint  i\nENDFOR\nSTOP';
+    const result = repairPseudocode(source);
+    expect(result.ok, result.diagnostics.map((entry) => entry.message).join(' | ')).toBe(true);
+    expect(result.code).not.toContain('++');
+    expect(result.edits.some((edit) => edit.message.includes('FOR loop already increments'))).toBe(true);
+    const execution = runProgram(parse(result.code, 'pseudocode').program, { maxSteps: 5000 });
+    expect(execution.ok, execution.error ?? '').toBe(true);
+    expect(execution.output).toHaveLength(62);
+    expect(execution.output[0]).toBe('0');
+    expect(execution.output[1]).toBe('0');
+    expect(execution.output[execution.output.length - 1]).toBe('30');
+  });
+
+  it('turns PRINT i++ outside a loop into a print followed by an increment', () => {
+    const source = 'START\ni = 0\nPRINT i++\nPRINT i\nSTOP';
+    const result = repairPseudocode(source);
+    expect(result.ok, result.diagnostics.map((entry) => entry.message).join(' | ')).toBe(true);
+    expect(result.code).not.toContain('++');
+    const execution = runProgram(parse(result.code, 'pseudocode').program, { maxSteps: 500 });
+    expect(execution.output).toEqual(['0', '1']);
+  });
+
+  it('turns standalone and prefix increments into assignments', () => {
+    const source = 'START\ni = 0\ni++\nPRINT ++i\nSTOP';
+    const result = repairPseudocode(source);
+    expect(result.ok, result.diagnostics.map((entry) => entry.message).join(' | ')).toBe(true);
+    expect(result.code).not.toContain('++');
+    const execution = runProgram(parse(result.code, 'pseudocode').program, { maxSteps: 500 });
+    expect(execution.output).toEqual(['2']);
+  });
+
   it('reports whether a fix added errors', () => {
     const source = 'START\nPRINT "unterminated\nSTOP';
     const result = repairPseudocode(source);
@@ -89,5 +121,6 @@ describe('pseudocode repair', () => {
     expect(result.originalDiagnostics.length).toBeGreaterThanOrEqual(0);
   });
 });
+
 
 

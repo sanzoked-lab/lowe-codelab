@@ -371,6 +371,114 @@ function missingVariables(program: Program): string[] {
     .filter((name) => !arrays.has(name))
     .filter((name) => !['TRUE', 'FALSE'].includes(name));
 }
+function normalizeIncrementLines(lines: string[]): WorkLine[] {
+  const out: WorkLine[] = [];
+  const forStack: string[] = [];
+  for (const raw of lines) {
+    const { code, comment } = splitComment(raw);
+    const trimmed = code.trim();
+    let handled = false;
+
+    const printPostfix = trimmed.match(/^(PRINT|OUTPUT|DISPLAY|WRITE)\s+([A-Za-z_]\w*)\s*(\+\+|--)$/i);
+    const printPrefix = trimmed.match(/^(PRINT|OUTPUT|DISPLAY|WRITE)\s+(\+\+|--)\s*([A-Za-z_]\w*)$/i);
+    const standalone = trimmed.match(/^([A-Za-z_]\w*)\s*(\+\+|--)$/);
+
+    if (printPostfix) {
+      const [, keyword, variable, op] = printPostfix;
+      const inside = forStack.includes(variable);
+      if (inside) {
+        out.push({
+          text: `${keyword} ${variable}${comment ? ` ${comment}` : ''}`,
+          meta: [
+            {
+              kind: 'corrected',
+              message: `Removed ${variable}${op} because the FOR loop already increments ${variable}.`,
+              detail: `Pseudocode does not support ${op}. The FOR loop already advances ${variable}, so I removed the extra increment; keeping it would skip values.`,
+            },
+          ],
+        });
+      } else {
+        out.push({
+          text: `${keyword} ${variable}${comment ? ` ${comment}` : ''}`,
+          meta: [
+            {
+              kind: 'corrected',
+              message: `Replaced ${variable}${op} with a print followed by an increment.`,
+              detail: `Pseudocode does not support ${op}. Next time write ${keyword} ${variable}, then ${variable} = ${variable} ${op === '++' ? '+' : '-'} 1.`,
+            },
+          ],
+        });
+        out.push({
+          text: `${variable} = ${variable} ${op === '++' ? '+' : '-'} 1`,
+          meta: [],
+        });
+      }
+      handled = true;
+    } else if (printPrefix) {
+      const [, keyword, op, variable] = printPrefix;
+      const inside = forStack.includes(variable);
+      if (inside) {
+        out.push({
+          text: `${keyword} ${variable}${comment ? ` ${comment}` : ''}`,
+          meta: [
+            {
+              kind: 'corrected',
+              message: `Removed ${op}${variable} because the FOR loop already increments ${variable}.`,
+              detail: `Pseudocode does not support ${op}. The FOR loop already advances ${variable}, so the extra increment would skip values.`,
+            },
+          ],
+        });
+      } else {
+        out.push({
+          text: `${variable} = ${variable} ${op === '++' ? '+' : '-'} 1`,
+          meta: [
+            {
+              kind: 'corrected',
+              message: `Moved ${op}${variable} before the print.`,
+              detail: `Pseudocode does not support ${op}. I changed it to ${variable} = ${variable} ${op === '++' ? '+' : '-'} 1 before the print.`,
+            },
+          ],
+        });
+        out.push({
+          text: `${keyword} ${variable}${comment ? ` ${comment}` : ''}`,
+          meta: [],
+        });
+      }
+      handled = true;
+    } else if (standalone) {
+      const [, variable, op] = standalone;
+      const inside = forStack.includes(variable);
+      if (inside) {
+        out.push({
+          text: '',
+          meta: [],
+        });
+      } else {
+        out.push({
+          text: `${variable} = ${variable} ${op === '++' ? '+' : '-'} 1`,
+          meta: [
+            {
+              kind: 'corrected',
+              message: `Replaced ${variable}${op} with an assignment.`,
+              detail: `Pseudocode does not support ${op}. Next time write ${variable} = ${variable} ${op === '++' ? '+' : '-'} 1.`,
+            },
+          ],
+        });
+      }
+      handled = true;
+    }
+
+    if (!handled) out.push({ text: raw, meta: [] });
+
+    if (/^FOR\s+([A-Za-z_]\w*)\s*(?:=|FROM)/i.test(trimmed)) {
+      forStack.push(trimmed.match(/^FOR\s+([A-Za-z_]\w*)/i)?.[1] ?? '');
+    } else if (/^(ENDFOR|NEXT)\b/i.test(trimmed)) {
+      forStack.pop();
+    }
+  }
+  return out;
+}
+
 function joinMeta(meta: RepairMeta[]): RepairMeta | null {
   if (meta.length === 0) return null;
   const kinds = meta.map((entry) => entry.kind);
@@ -415,7 +523,7 @@ export function repairPseudocode(source: string): RepairResult {
   const hasOuterEnd = inputLines.some((line) => /^\s*END\s*$/i.test(line));
   const hasStop = inputLines.some((line) => /^\s*STOP\s*$/i.test(line));
 
-  const work: WorkLine[] = inputLines.map((text) => ({ text, meta: [] }));
+  const work: WorkLine[] = normalizeIncrementLines(inputLines);
   if (!hasStart) {
     work.unshift({ text: 'START', meta: [START_META] });
   }
@@ -1075,4 +1183,5 @@ export function repairProgram(source: string, language: Language): RepairResult 
   if (language === 'c' || language === 'cpp') return repairC(source, language);
   return repairPseudocode(source);
 }
+
 

@@ -1,4 +1,4 @@
-# Verification report — Lowe CodeLab 1.5.0
+# Verification report — Lowe CodeLab 1.5.1
 
 Date: 2026-12-14
 
@@ -25,11 +25,11 @@ This is the evidence behind the release: what was executed, on what stack, and w
 | Check | Command | Result |
 | --- | --- | --- |
 | Strict types | `npm run typecheck` | 0 errors |
-| Unit / engine suite | `npm test` | **296 tests passed**, 25 files, 0 failed |
+| Unit / engine suite | `npm test` | **299 tests passed**, 25 files, 0 failed |
 | Backend API suite | `npm run test:server` | **14 tests passed**, 0 failed |
 | Production static export | `npm run build` | Success, 4 static routes |
 | GitHub Pages base path | `GITHUB_PAGES=true npm run build` + static server | Success; assets resolve under `/lowe-codelab/` |
-| Browser suite — desktop, mobile, Firefox, WebKit | `npx playwright test` with `CLOUD_E2E_URL` | **25 passed**, 2 production-only checks skipped |
+| Browser suite — desktop, mobile, Firefox, WebKit | `npx playwright test` with `CLOUD_E2E_URL` | **26 passed**, 2 production-only checks skipped |
 | Cloud end-to-end | `npx playwright test e2e/cloud.spec.ts` | Teacher + student accounts, join code, shared lessons, real-time progress sync, multi-class create/switch, password change, native Python execution, server-graded assignment |
 | Hosted deployment | Playwright against `https://www.loweweb.com/codelab/` | Live static app, cloud registration/sync/native execution/grading, automatic repair, password change; Ollama live |
 | SmartBoard auto-repair | `npx playwright test e2e/repair.spec.ts` | Pseudocode structure completion; colored lines; teacher/student hover notes; explicit Repair & Run button for Python and C |
@@ -94,7 +94,7 @@ Screenshots are in [`docs/screens/`](screens/).
 | Flowcharts | Layout unit tests + visual builder round-trip + browser SVG render |
 | Flowchart → code | Builder unit tests (nested decisions, loops, execution) + browser handoff |
 | SmartBoard shapes | 15 unit tests + browser rectangle snap |
-| SmartBoard repair | 17 unit tests across pseudocode/Python/C/C++ + browser teacher/student hover flow + explicit button flow + live check |
+| SmartBoard repair | 20 unit tests across pseudocode/Python/C/C++ including i++ handling + browser teacher/student, explicit button and reported i++ flow |
 | Handwriting | 10 unit tests + browser `L` recognition and insert |
 | Formula Studio | 10 formula-engine tests + browser live-generation/handoff flow |
 | Lessons / quizzes / challenges | Seed content + browser flow + completion unit tests + examples compiled |
@@ -138,6 +138,7 @@ Screenshots are in [`docs/screens/`](screens/).
 - Hosted: <https://www.loweweb.com/codelab/> (Caddy + Node 24 + Ollama); see [LOWEWEB.md](LOWEWEB.md)
 - Cloud: `npm run server`, `docker compose up --build -d`, or the GHCR image; see [server/README.md](../server/README.md) and [DEPLOYMENT.md](DEPLOYMENT.md)
 - Pilot/privacy: [PILOT.md](PILOT.md), [PRIVACY.md](PRIVACY.md)
+
 
 
 
