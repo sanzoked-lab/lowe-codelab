@@ -942,7 +942,12 @@ class Generator {
       }
       case 'return': {
         if (!scope.inFunction) {
-          return [line(statement.value ? `raise SystemExit(${this.renderPythonExpr(statement.value, scope)})` : 'raise SystemExit()')];
+          this.diagnostics.push({
+            line: statement.line,
+            message: 'A top-level return/STOP has no equivalent in Python and was omitted.',
+            severity: 'warning',
+          });
+          return [];
         }
         return [line(statement.value ? `return ${this.renderPythonExpr(statement.value, scope)}` : 'return')];
       }

@@ -182,6 +182,11 @@ export interface ConversionResult {
   targetLanguage: Language;
 }
 
+export interface RepairConversionResult extends ConversionResult {
+  sourceRepaired: boolean;
+  repairEdits: number;
+}
+
 /* ------------------------------------------------------------------ */
 /* Small helpers shared by parsers, generators and the runtime        */
 /* ------------------------------------------------------------------ */
@@ -210,3 +215,4 @@ export function cloneExpr(expr: Expr): Expr {
       return { ...expr, elements: expr.elements.map(cloneExpr) };
   }
 }
+

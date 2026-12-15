@@ -5850,3 +5850,19 @@ html[data-motion='reduced'] *::after {
   opacity: 1;
   visibility: visible;
 }
+
+.convert-targets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+.convert-targets .convert-seg {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+}
+.convert-targets .convert-seg button {
+  flex: 1 1 auto;
+}

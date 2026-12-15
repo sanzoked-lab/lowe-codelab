@@ -10,6 +10,7 @@
 
 import type {
   ConversionResult,
+  RepairConversionResult,
   Diagnostic,
   GenerateResult,
   Language,
@@ -20,6 +21,7 @@ import { emptyProgram, LANGUAGE_LABELS } from './ast';
 import { detectLanguage } from './detect';
 import { generate as generateProgram } from './generate';
 import { parseC } from './parse-c';
+import { repairProgram } from './repair';
 import { parsePseudocode } from './parse-pseudocode';
 import { parsePython } from './parse-python';
 import { SAMPLE_PROGRAMS } from './samples';
@@ -67,6 +69,46 @@ export function parse(source: string, language: Language): ParseResult {
       diagnostics: [{ line: 1, message: `Could not parse ${LANGUAGE_LABELS[language]} source: ${message}`, severity: 'error' }],
     };
   }
+}
+
+/**
+ * Repair the source first, convert from the repaired AST, then re-parse the
+ * target. The result is only applicable when the generated target is valid.
+ */
+export function convertWithRepair(
+  source: string,
+  from: Language,
+  to: Language,
+): RepairConversionResult {
+  const repair = repairProgram(source, from);
+  const effective = repair.changed ? repair.code : source;
+  const converted = convert(effective, from, to);
+  let diagnostics = [...converted.diagnostics];
+  let targetValid = true;
+
+  if (converted.code.trim().length > 0) {
+    const targetParse = parse(converted.code, to);
+    const targetErrors = targetParse.diagnostics.filter((entry) => entry.severity === 'error');
+    if (targetErrors.length > 0) {
+      targetValid = false;
+      diagnostics = [
+        ...diagnostics,
+        ...targetErrors.map((entry) => ({
+          line: entry.line,
+          message: `Generated ${LANGUAGE_LABELS[to]} did not parse: ${entry.message}`,
+          severity: 'error' as const,
+        })),
+      ];
+    }
+  }
+
+  return {
+    ...converted,
+    diagnostics,
+    ok: converted.ok && targetValid,
+    sourceRepaired: repair.changed,
+    repairEdits: repair.edits.length,
+  };
 }
 
 export function generate(program: Program, target: Language): GenerateResult {
@@ -128,3 +170,4 @@ export function convert(source: string, from: Language, to: Language): Conversio
     targetLanguage,
   };
 }
+

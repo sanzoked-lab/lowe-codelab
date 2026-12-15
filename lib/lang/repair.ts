@@ -986,6 +986,18 @@ function repairC(source: string, language: 'c' | 'cpp'): RepairResult {
       originalDiagnostics: originalParsed.diagnostics,
     };
   }
+  if (originalErrors === 0) {
+    return {
+      language,
+      ok: true,
+      changed: false,
+      original,
+      code: original,
+      edits: [],
+      diagnostics: originalParsed.diagnostics,
+      originalDiagnostics: originalParsed.diagnostics,
+    };
+  }
 
   let work: WorkLine[] = original.split('\n').map((text) => ({ text, meta: [] }));
   const hasMain = /\bmain\s*\(/.test(original);
