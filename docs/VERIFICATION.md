@@ -1,4 +1,4 @@
-# Verification report — Lowe CodeLab 1.6.0
+# Verification report — Lowe CodeLab 1.6.1
 
 Date: 2026-12-14
 
@@ -29,10 +29,10 @@ This is the evidence behind the release: what was executed, on what stack, and w
 | Backend API suite | `npm run test:server` | **14 tests passed**, 0 failed |
 | Production static export | `npm run build` | Success, 4 static routes |
 | GitHub Pages base path | `GITHUB_PAGES=true npm run build` + static server | Success; assets resolve under `/lowe-codelab/` |
-| Browser suite — desktop, mobile, Firefox, WebKit | `npx playwright test` with `CLOUD_E2E_URL` | **28 passed**, 2 production-only checks skipped |
+| Browser suite — desktop, mobile, Firefox, WebKit | `npx playwright test` with `CLOUD_E2E_URL` | **29 passed**, 2 production-only checks skipped |
 | Cloud end-to-end | `npx playwright test e2e/cloud.spec.ts` | Teacher + student accounts, join code, shared lessons, real-time progress sync, multi-class create/switch, password change, native Python execution, server-graded assignment |
 | Hosted deployment | Playwright against `https://www.loweweb.com/codelab/` | Live static app, cloud registration/sync/native execution/grading, automatic repair, conversion, password change; Ollama live |
-| Repair-first conversion | `npx playwright test e2e/convert-flowchart.spec.ts` | Incomplete source repaired, Flowchart generated, Python target validated and applicable |
+| Repair-first conversion | `npx playwright test e2e/convert-flowchart.spec.ts` | Incomplete source repaired, Flowchart generated, Python target validated and applicable; Convert to rewrites the editor and switches language |
 | SmartBoard auto-repair | `npx playwright test e2e/repair.spec.ts` | Pseudocode structure completion; colored lines; teacher/student hover notes; explicit Repair & Run button for Python and C |
 | Production Docker image | `docker build -f server/Dockerfile` + `docker run` | Built, started; static app, health, account registration, password revocation, Python execution and Ollama verified |
 | Accessibility | `npx playwright test e2e/a11y.spec.ts` | 5 pages, axe WCAG 2 A/AA: **0 serious/critical violations** |
@@ -139,6 +139,7 @@ Screenshots are in [`docs/screens/`](screens/).
 - Hosted: <https://www.loweweb.com/codelab/> (Caddy + Node 24 + Ollama); see [LOWEWEB.md](LOWEWEB.md)
 - Cloud: `npm run server`, `docker compose up --build -d`, or the GHCR image; see [server/README.md](../server/README.md) and [DEPLOYMENT.md](DEPLOYMENT.md)
 - Pilot/privacy: [PILOT.md](PILOT.md), [PRIVACY.md](PRIVACY.md)
+
 
 
 

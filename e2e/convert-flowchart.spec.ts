@@ -17,3 +17,15 @@ test('converter repairs the source and produces a flowchart or another valid lan
   await expect(page.locator('.lab-side').getByRole('button', { name: 'Run' })).toBeEnabled();
 });
 
+
+test('changing Convert to rewrites the editor and switches language immediately', async ({ page }) => {
+  await page.goto(`${BASE}#/lab`);
+  await page.getByLabel('Program source').fill('START\nIF X > 1 THEN\nPRINT X\nSTOP');
+  await page.getByTestId('convert-to').selectOption('python');
+  await expect(page.getByLabel('Program source')).toHaveValue(/if \(X > 1\):/);
+  await expect(page.getByLabel('Source language')).toHaveValue('python');
+
+  await page.getByTestId('convert-to').selectOption('flowchart');
+  await expect(page.getByLabel('Source language')).toHaveValue('pseudocode');
+  await expect(page.getByLabel('Algorithm flowchart')).toBeVisible();
+});

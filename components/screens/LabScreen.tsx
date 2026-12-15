@@ -20,7 +20,7 @@ import type { Language } from '@/lib/lang/ast';
 import type { Diagnostic } from '@/lib/lang/ast';
 import type { Diagnostic as DiagnosticType } from '@/lib/lang/ast';
 import { LANGUAGE_LABELS } from '@/lib/lang/ast';
-import { SAMPLE_PROGRAMS, detectLanguage, parse } from '@/lib/lang';
+import { SAMPLE_PROGRAMS, convertWithRepair, detectLanguage, parse } from '@/lib/lang';
 import { runProgram } from '@/lib/runtime/interpreter';
 import { programNeedsInput } from '@/lib/runtime/needs-input';
 import type { RunResult } from '@/lib/runtime/types';
@@ -43,6 +43,7 @@ import { NativeRunner } from '@/components/lab/NativeRunner';
 import { RepairPanel } from '@/components/lab/RepairPanel';
 
 type SideTab = 'convert' | 'trace' | 'flow' | 'tutor';
+type ConvertTarget = Language | 'flowchart';
 
 interface LabScreenProps {
   initialTab?: string;
@@ -128,6 +129,34 @@ export function LabScreen({ initialTab }: LabScreenProps) {
     setResult(null);
     setDiagnostics([]);
     setRepair(null);
+  };
+
+  const convertTo = (target: ConvertTarget) => {
+    const conversion = convertWithRepair(code, language, target === 'flowchart' ? 'pseudocode' : target);
+    if (!conversion.ok) {
+      setDiagnostics(conversion.diagnostics);
+      toast({
+        title: 'Conversion needs attention',
+        message: conversion.diagnostics.find((entry) => entry.severity === 'error')?.message ?? 'Fix the source code and try again.',
+        tone: 'error',
+      });
+      return;
+    }
+    const nextLanguage: Language = target === 'flowchart' ? 'pseudocode' : target;
+    actions.updateDraft(language, code);
+    setCode(conversion.code);
+    setLanguage(nextLanguage);
+    actions.updateDraft(nextLanguage, conversion.code);
+    actions.updateWorkspace({ language: nextLanguage });
+    setResult(null);
+    setDiagnostics([]);
+    setRepair(null);
+    setSideTab(target === 'flowchart' ? 'flow' : 'convert');
+    toast({
+      title: target === 'flowchart' ? 'Flowchart ready' : `Converted to ${LANGUAGE_LABELS[nextLanguage]}`,
+      message: conversion.sourceRepaired ? 'The source was repaired automatically before conversion.' : undefined,
+      tone: 'success',
+    });
   };
 
   const run = (openTrace = false, sourceOverride?: string, languageOverride?: Language) => {
@@ -309,6 +338,26 @@ export function LabScreen({ initialTab }: LabScreenProps) {
                         {LANGUAGE_LABELS[entry]}
                       </option>
                     ))}
+                  </select>
+                </label>
+                <label className="lang-select">
+                  <ArrowLeftRight size={13} />
+                  <select
+                    value=""
+                    onChange={(event) => {
+                      const next = event.target.value as ConvertTarget;
+                      if (next) convertTo(next);
+                    }}
+                    aria-label="Convert to"
+                    data-testid="convert-to"
+                  >
+                    <option value="">Convert to…</option>
+                    {(Object.keys(LANGUAGE_LABELS) as Language[]).map((entry) => (
+                      <option key={entry} value={entry}>
+                        {LANGUAGE_LABELS[entry]}
+                      </option>
+                    ))}
+                    <option value="flowchart">Flowchart</option>
                   </select>
                 </label>
                 {detected !== language ? (
@@ -550,6 +599,7 @@ export function LabScreen({ initialTab }: LabScreenProps) {
     </div>
   );
 }
+
 
 
 
