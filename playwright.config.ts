@@ -23,7 +23,11 @@ export default defineConfig({
     {
       name: 'desktop',
       testIgnore: [/mobile\.spec\.ts/, /crossbrowser\.spec\.ts/],
-      use: { ...devices['Desktop Chrome'], channel },
+      use: {
+        ...devices['Desktop Chrome'],
+        channel,
+        launchOptions: { args: ['--no-proxy-server'] },
+      },
     },
     {
       name: 'firefox',
@@ -38,7 +42,11 @@ export default defineConfig({
     {
       name: 'mobile',
       testMatch: /mobile\.spec\.ts/,
-      use: { ...devices['Pixel 7'], channel },
+      use: {
+        ...devices['Pixel 7'],
+        channel,
+        launchOptions: { args: ['--no-proxy-server'] },
+      },
     },
   ],
   webServer: process.env.PLAYWRIGHT_BASE_URL
@@ -50,3 +58,4 @@ export default defineConfig({
         timeout: 180_000,
       },
 });
+
